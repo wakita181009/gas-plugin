@@ -13,6 +13,7 @@ const bundlerOptions = {
     "node:path",
     "node:fs/promises",
     "node:module",
+    "oxc-parser",
     "tinyglobby",
   ],
   output: {

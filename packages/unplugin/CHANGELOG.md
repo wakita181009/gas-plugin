@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.3.0](https://github.com/wakita181009/gas-plugin/compare/unplugin-v0.2.3...unplugin-v0.3.0) (2026-11-30)
+
+
+### Features
+
+* **unplugin:** add single-file HTML dialog bundling ([#110](https://github.com/wakita181009/gas-plugin/issues/110)) ([3b6df96](https://github.com/wakita181009/gas-plugin/commit/3b6df9620411081aaa04f492bd707f82c7aca2ac))
+
+
+### Bug Fixes
+
+* **unplugin:** keep renamed exports reachable under their exported names ([#109](https://github.com/wakita181009/gas-plugin/issues/109)) ([645acb3](https://github.com/wakita181009/gas-plugin/commit/645acb3eb0f19fb0b06f17fe09a82f039d454cfe))
+
 ## [0.2.3](https://github.com/wakita181009/gas-plugin/compare/unplugin-v0.2.2...unplugin-v0.2.3) (2026-11-30)
 
 

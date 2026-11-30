@@ -285,11 +285,11 @@ export async function bundleDialogs(
   let viteModule: ViteModule;
   try {
     viteModule = await import("vite");
-  } catch {
-    console.warn(
+  } catch (cause) {
+    throw new Error(
       `[@gas-plugin/unplugin] Failed to import "vite". Dialog bundling requires "vite" to be installed.`,
+      { cause },
     );
-    return;
   }
 
   const tempBaseDir = resolve(context.outDir, ".tmp-dialogs");

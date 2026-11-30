@@ -250,6 +250,26 @@ describe("bundleDialogs", () => {
     warn.mockRestore();
   });
 
+  it("rejects when vite cannot be imported", async () => {
+    const dialogDir = resolve(TMP_BASE, "no-vite");
+    mkdirSync(dialogDir, { recursive: true });
+    writeFileSync(resolve(dialogDir, "index.html"), "<html></html>");
+
+    vi.resetModules();
+    vi.doMock("vite", () => {
+      throw new Error("Cannot find package 'vite'");
+    });
+    try {
+      const { bundleDialogs: bundle } = await import("../../src/core/dialog.js");
+      await expect(
+        bundle([resolve(dialogDir, "index.html")], { rootDir: TMP_BASE, outDir: TMP_BASE }),
+      ).rejects.toThrow(/requires "vite"/);
+    } finally {
+      vi.doUnmock("vite");
+      vi.resetModules();
+    }
+  });
+
   it.each([
     ["7.3.0", "rollupOptions", { inlineDynamicImports: true }],
     ["8.0.0", "rolldownOptions", { codeSplitting: false }],

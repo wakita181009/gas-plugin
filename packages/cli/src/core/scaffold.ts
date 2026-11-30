@@ -6,7 +6,12 @@ import { fileURLToPath } from "node:url";
 import cliPkg from "../../package.json" with { type: "json" };
 import { initGit } from "./git.js";
 import { renderFile } from "./render.js";
-import { BIOME_VERSION, getBundler, getTemplate } from "./templates.js";
+import {
+  BIOME_VERSION,
+  getBundler,
+  getTemplate,
+  SCAFFOLD_TYPESCRIPT_VERSION,
+} from "./templates.js";
 import type { RenderContext, ScaffoldOptions } from "./types.js";
 
 const currentDir = dirname(fileURLToPath(import.meta.url));
@@ -72,7 +77,7 @@ async function generatePackageJson(options: ScaffoldOptions, destDir: string): P
     },
     devDependencies: {
       "@types/google-apps-script": deps["@types/google-apps-script"] ?? "^1.0.0",
-      typescript: deps.typescript ?? "^5.8.0",
+      typescript: SCAFFOLD_TYPESCRIPT_VERSION,
       ...bundler.devDependencies,
     },
   };

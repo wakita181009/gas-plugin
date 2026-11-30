@@ -1,5 +1,6 @@
 import MagicString from "magic-string";
 import { parseSync, type Statement, Visitor, type VisitorObject } from "oxc-parser";
+import { LOG_PREFIX } from "./constants.js";
 
 const DEFAULT_EXPORT_BINDING = "__gas_default__";
 
@@ -21,6 +22,41 @@ export interface StripExportsOptions {
 
 type LiteralNode = Parameters<NonNullable<VisitorObject["Literal"]>>[0];
 
+function collectTopLevelBindings(body: Statement[]): {
+  topLevelFunctions: Set<string>;
+  topLevelDeclared: Set<string>;
+} {
+  const topLevelFunctions = new Set<string>();
+  const topLevelDeclared = new Set<string>();
+
+  const recordDecl = (decl: Statement) => {
+    if (decl.type === "FunctionDeclaration" && decl.id) {
+      topLevelFunctions.add(decl.id.name);
+      topLevelDeclared.add(decl.id.name);
+    } else if (decl.type === "ClassDeclaration" && decl.id) {
+      topLevelDeclared.add(decl.id.name);
+    } else if (decl.type === "VariableDeclaration") {
+      for (const declarator of decl.declarations) {
+        if (declarator.id.type === "Identifier") {
+          topLevelDeclared.add(declarator.id.name);
+        }
+      }
+    }
+  };
+
+  for (const stmt of body) {
+    if (stmt.type === "ExportNamedDeclaration" && stmt.declaration) {
+      recordDecl(stmt.declaration as Statement);
+    } else if (stmt.type === "ExportDefaultDeclaration" && stmt.declaration) {
+      recordDecl(stmt.declaration as Statement);
+    } else {
+      recordDecl(stmt);
+    }
+  }
+
+  return { topLevelFunctions, topLevelDeclared };
+}
+
 function transformDefaultExport(node: Statement, s: MagicString): void {
   if (node.type !== "ExportDefaultDeclaration") return;
   const decl = node.declaration;
@@ -37,10 +73,41 @@ function transformDefaultExport(node: Statement, s: MagicString): void {
   }
 }
 
+function buildRenamedExportAliases(
+  node: Extract<Statement, { type: "ExportNamedDeclaration" }>,
+  topLevelFunctions: Set<string>,
+  topLevelDeclared: Set<string>,
+): string[] {
+  if (node.source) return [];
+  const aliases: string[] = [];
+
+  for (const spec of node.specifiers) {
+    const local = spec.local.type === "Identifier" ? spec.local.name : undefined;
+    const exported = spec.exported.type === "Identifier" ? spec.exported.name : undefined;
+    if (!(local && exported) || local === exported || exported === "default") continue;
+
+    if (topLevelDeclared.has(exported)) {
+      throw new Error(
+        `${LOG_PREFIX} Cannot expose "${local}" as "${exported}": another top-level "${exported}" already exists in the bundle. GAS shares one global scope, so rename one of them in your source.`,
+      );
+    }
+
+    aliases.push(
+      topLevelFunctions.has(local)
+        ? `function ${exported}(...args) { return ${local}.apply(this, args); }`
+        : `var ${exported} = ${local};`,
+    );
+  }
+
+  return aliases;
+}
+
 function transformExportNamed(
   node: Extract<Statement, { type: "ExportNamedDeclaration" }>,
   code: string,
   s: MagicString,
+  topLevelFunctions: Set<string>,
+  topLevelDeclared: Set<string>,
   options?: StripExportsOptions,
 ): boolean {
   if (node.declaration) {
@@ -53,6 +120,13 @@ function transformExportNamed(
     return true;
   }
   if (options?.keywordsOnly) return false;
+
+  const aliases = buildRenamedExportAliases(node, topLevelFunctions, topLevelDeclared);
+  if (aliases.length > 0) {
+    s.overwrite(node.start, node.end, aliases.join("\n"));
+    return true;
+  }
+
   let end = node.end;
   if (code[end] === "\n") end += 1;
   s.remove(node.start, end);
@@ -63,10 +137,12 @@ function transformExportNode(
   node: Statement,
   code: string,
   s: MagicString,
+  topLevelFunctions: Set<string>,
+  topLevelDeclared: Set<string>,
   options?: StripExportsOptions,
 ): boolean {
   if (node.type === "ExportNamedDeclaration") {
-    return transformExportNamed(node, code, s, options);
+    return transformExportNamed(node, code, s, topLevelFunctions, topLevelDeclared, options);
   }
   if (options?.keywordsOnly) return false;
   if (node.type === "ExportDefaultDeclaration") {
@@ -138,11 +214,12 @@ export function stripExports(code: string, options: StripExportsOptions = {}): s
     return code;
   }
 
+  const { topLevelFunctions, topLevelDeclared } = collectTopLevelBindings(result.program.body);
   const s = new MagicString(code);
   let changed = false;
 
   for (const node of result.program.body) {
-    if (transformExportNode(node, code, s, options)) {
+    if (transformExportNode(node, code, s, topLevelFunctions, topLevelDeclared, options)) {
       changed = true;
     } else if (checkKeep && isKeepStatement(node)) {
       removeStatementLine(node, code, s);
@@ -200,17 +277,6 @@ export function transformBigIntLiterals(code: string): string {
 
 /**
  * Strip `export` keyword from inline declarations using AST parsing.
- *
- * Handles patterns like:
- *   export function foo() { ... }
- *   export async function bar() { ... }
- *   export const x = ...
- *   export let y = ...
- *   export var z = ...
- *   export class Foo { ... }
- *   export abstract class Bar { ... }
- *
- * These become bare top-level declarations that GAS can call.
  */
 export function stripExportKeywords(code: string): string {
   return stripExports(code, { keywordsOnly: true });
@@ -218,7 +284,7 @@ export function stripExportKeywords(code: string): string {
 
 /**
  * Remove remaining export blocks and transform default exports from bundled output:
- *   - `export { foo, bar };` -> removed
+ *   - `export { foo, bar };` -> removed (or re-bound when renamed via `as`)
  *   - `export default function foo() {}` -> `function foo() {}`
  *   - `export default class Foo {}` -> `class Foo {}`
  *   - `export default expression;` -> `const __gas_default__ = expression;`

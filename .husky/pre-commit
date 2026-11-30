@@ -1,0 +1,7 @@
+# Git exports repo-local vars (GIT_INDEX_FILE, GIT_DIR, ...) to hooks; they leak into
+# tests that spawn git in temp dirs and make them operate on this repo instead.
+unset $(git rev-parse --local-env-vars)
+
+pnpm check
+pnpm typecheck
+pnpm test

@@ -115,6 +115,50 @@ export default function doGet() {
     expect(output).toContain("function doGet()");
   });
 
+  it("keeps renamed exports callable under their exported names", async () => {
+    const dir = createFixture("export-alias", {
+      "src/main.ts": `
+function handlePost(e: unknown) {
+  return "posted:" + String(e);
+}
+const settings = { sheet: "Main" };
+export { handlePost as doPost, settings as SETTINGS };
+`,
+      "appsscript.json": '{ "timeZone": "Asia/Tokyo", "runtimeVersion": "V8" }',
+    });
+
+    await buildWithVite(dir);
+    const output = readOutput(dir);
+
+    expect(output).not.toMatch(/^export\s/m);
+    const exported = new Function(`${output}\nreturn { doPost, SETTINGS };`)();
+    expect(exported.doPost("x")).toBe("posted:x");
+    expect(exported.SETTINGS).toEqual({ sheet: "Main" });
+  });
+
+  it("fails the build when a renamed export collides with an internal top-level name", async () => {
+    const dir = createFixture("export-alias-collision", {
+      "src/lib.ts": `
+export function doPost() {
+  return "lib";
+}
+export function useLib() {
+  return doPost();
+}
+`,
+      "src/main.ts": `
+import { useLib } from "./lib";
+function handlePost() {
+  return useLib();
+}
+export { handlePost as doPost };
+`,
+      "appsscript.json": '{ "timeZone": "Asia/Tokyo", "runtimeVersion": "V8" }',
+    });
+
+    await expect(buildWithVite(dir)).rejects.toThrow(/another top-level "doPost"/);
+  });
+
   it("does not minify by default", async () => {
     const dir = createFixture("no-minify", {
       "src/main.ts": `

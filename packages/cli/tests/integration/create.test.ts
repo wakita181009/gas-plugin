@@ -61,6 +61,13 @@ describe("scaffold - basic template + vite", () => {
     expect(pkg.devDependencies).toHaveProperty("@gas-plugin/unplugin");
   });
 
+  it("pins scaffolded typescript to v6 (TS 7 has no JS API for rollup/webpack loaders)", async () => {
+    const opts = makeOptions(tempDir);
+    await scaffold(opts);
+    const pkg = JSON.parse(readFileSync(join(opts.targetDir, "package.json"), "utf-8"));
+    expect(pkg.devDependencies.typescript).toMatch(/^\^6\./);
+  });
+
   it("generates appsscript.json with spreadsheet scope", async () => {
     const opts = makeOptions(tempDir);
     await scaffold(opts);

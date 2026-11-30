@@ -100,10 +100,89 @@ describe("removeExportBlocks", () => {
     expect(result).toBe("function foo() {}\nfunction bar() {}\n");
   });
 
-  it("removes renamed export block", () => {
+  it("keeps a renamed function export callable under its exported name", () => {
     const input = "function foo() {}\nexport { foo as bar };";
     const result = removeExportBlocks(input);
+    expect(result).toBe(
+      "function foo() {}\nfunction bar(...args) { return foo.apply(this, args); }",
+    );
+  });
+
+  it("keeps a renamed async function export callable under its exported name", () => {
+    const input = "async function foo() {}\nexport { foo as bar };";
+    const result = removeExportBlocks(input);
+    expect(result).toContain("function bar(...args) { return foo.apply(this, args); }");
+  });
+
+  it("aliases a renamed non-function export with a var binding", () => {
+    const input = "const config = { a: 1 };\nexport { config as CONFIG };";
+    const result = removeExportBlocks(input);
+    expect(result).toBe("const config = { a: 1 };\nvar CONFIG = config;");
+  });
+
+  it("handles bundler-renamed exports mixed with plain ones", () => {
+    const input = [
+      "function onOpen$1() {}",
+      "function helper() {}",
+      "export {",
+      "  helper,",
+      "  onOpen$1 as onOpen",
+      "};",
+    ].join("\n");
+    const result = removeExportBlocks(input);
+    expect(result).toContain("function onOpen(...args) { return onOpen$1.apply(this, args); }");
+    expect(result).not.toContain("export");
+    expect(result).not.toMatch(/function helper\(\.\.\.args\)/);
+  });
+
+  it("does not alias exports renamed to default", () => {
+    const input = "function foo() {}\nexport { foo as default };";
+    const result = removeExportBlocks(input);
     expect(result).toBe("function foo() {}\n");
+  });
+
+  it("throws when the exported name collides with another top-level declaration", () => {
+    const input = [
+      "function doPost() {}",
+      "function handlePost() { return doPost(); }",
+      "export { handlePost as doPost };",
+    ].join("\n");
+    expect(() => removeExportBlocks(input)).toThrow(/another top-level "doPost"/);
+  });
+
+  it("throws when the exported name collides with a top-level const", () => {
+    const input = "const SETTINGS = {};\nconst settings = {};\nexport { settings as SETTINGS };";
+    expect(() => removeExportBlocks(input)).toThrow(/"SETTINGS"/);
+  });
+
+  it("ignores nested declarations when checking for collisions", () => {
+    const input = [
+      "function handlePost() {",
+      "  function doPost() {}",
+      "  return doPost();",
+      "}",
+      "export { handlePost as doPost };",
+    ].join("\n");
+    expect(removeExportBlocks(input)).toContain(
+      "function doPost(...args) { return handlePost.apply(this, args); }",
+    );
+  });
+
+  it("does not treat a name prefix as a collision", () => {
+    const input =
+      "function doPostHelper() {}\nfunction handlePost() {}\nexport { handlePost as doPost };";
+    expect(removeExportBlocks(input)).toContain("function doPost(...args)");
+  });
+
+  it("uses a var alias when only a nested function shares the local name", () => {
+    const input = [
+      "const handler = { run() {} };",
+      "function wrap() {",
+      "  function handler() {}",
+      "}",
+      "export { handler as HANDLER };",
+    ].join("\n");
+    expect(removeExportBlocks(input)).toContain("var HANDLER = handler;");
   });
 
   it("removes export default prefix", () => {
@@ -163,7 +242,9 @@ describe("removeExportBlocks", () => {
       "};",
     ].join("\n");
     const result = removeExportBlocks(input);
-    expect(result.trim()).toBe("function foo() {}\nfunction bar() {}");
+    expect(result.trim()).toBe(
+      "function foo() {}\nfunction bar() {}\nfunction baz(...args) { return bar.apply(this, args); }",
+    );
   });
 
   it("removes export all declaration", () => {
@@ -189,6 +270,7 @@ describe("stripExports (single-pass AST transformation)", () => {
         "function onOpen() { console.log('open'); }",
         "const API_KEY = 'secret';",
         "function helper() {}",
+        "function doHelper(...args) { return helper.apply(this, args); }",
         "function main() {}",
       ].join("\n"),
     );

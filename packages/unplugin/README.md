@@ -161,6 +161,31 @@ interface GasPluginOptions {
    * @default true
    */
   transformBigInt?: boolean;
+
+  /**
+   * HTML entries (paths or globs) to build with Vite into self-contained,
+   * single-file HTML in the output directory, for
+   * `HtmlService.createHtmlOutputFromFile`. CSS and JS are inlined.
+   * Requires `vite` to be installed, whichever bundler builds the GAS code.
+   * @default undefined
+   */
+  dialogs?:
+    | string
+    | string[]
+    | GasDialogItem[]
+    | { entries: string | string[] | GasDialogItem[]; plugins?: unknown[] };
+}
+
+interface GasDialogItem {
+  /** HTML entry, relative to the project root or absolute. */
+  entry: string;
+  /**
+   * Output file name without `.html`. Defaults to the entry's basename,
+   * or its parent folder name when the entry is `index.html`.
+   */
+  name?: string;
+  /** Vite plugins for this dialog (overrides the shared `plugins`). */
+  plugins?: unknown[];
 }
 ```
 
@@ -209,6 +234,46 @@ export default defineConfig({
 });
 ```
 
+### Dialogs (Bundled HTML)
+
+```ts
+// vite.config.ts
+import gasPlugin from "@gas-plugin/unplugin/vite";
+import solid from "vite-plugin-solid";
+import { defineConfig } from "vite";
+
+export default defineConfig({
+  plugins: [
+    gasPlugin({
+      // src/dialogs/settings/index.html -> dist/settings.html
+      dialogs: {
+        entries: ["src/dialogs/*/index.html"],
+        plugins: [solid()],
+      },
+    }),
+  ],
+  build: {
+    lib: {
+      entry: "src/main.ts",
+      formats: ["es"],
+      fileName: () => "Code.js",
+    },
+  },
+});
+```
+
+```ts
+// src/main.ts
+export function openSettings() {
+  const html = HtmlService.createHtmlOutputFromFile("settings");
+  SpreadsheetApp.getUi().showModalDialog(html, "Settings");
+}
+```
+
+Each dialog is a separate Vite build with `configFile: false`, so your `vite.config.ts` does not apply to it. Pass the plugins it needs through `plugins`. Dynamic `import()` calls are bundled into the same file. Dialogs are rebuilt every time the GAS bundle finishes, including in watch mode, but changing only dialog files does not trigger a rebuild.
+
+The single-file inliner is also exported from `@gas-plugin/unplugin/dialog` (`createSingleFileHtmlPlugin`, `bundleDialogs`, `resolveDialogEntries`) for use in your own Vite builds.
+
 ## How It Works
 
 1. **Transform phase**: Detects exported function declarations and injects tree-shake protection markers (`globalThis.__gas_keep__`) to prevent bundlers from removing GAS entry points.
@@ -216,6 +281,8 @@ export default defineConfig({
 2. **Post-process phase**: After bundling, strips all `export` keywords and `export { ... }` blocks, removes the tree-shake protection markers, and normalizes trailing newlines.
 
 3. **File copy phase**: Copies `appsscript.json` and any files matching `include` patterns to the output directory.
+
+4. **Dialog phase** (when `dialogs` is set): Builds each dialog entry with Vite and writes it to the output directory as a single HTML file with its CSS and JS inlined.
 
 ## Compatibility
 

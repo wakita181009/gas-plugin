@@ -5,7 +5,7 @@ catalog:
   "@biomejs/biome": 2.5.4
   "@types/google-apps-script": ^2.0.12
   "@types/node": ^26.1.1
-  "@vitest/coverage-v8": ^4.1.10
+  "@vitest/coverage-v8": ^5.1.2
   esbuild: ^0.28.1
   rollup: ^4.62.4
   typescript: ^6.0.3

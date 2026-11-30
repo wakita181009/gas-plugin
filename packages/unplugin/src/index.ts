@@ -11,6 +11,7 @@ import { dirname, resolve } from "node:path";
 import type { PluginBuild as EsbuildPluginBuild } from "esbuild";
 import { createUnplugin, type UnpluginOptions } from "unplugin";
 import type { BuildEnvironmentOptions, UserConfig as ViteUserConfig } from "vite";
+import { LOG_PREFIX, PLUGIN_NAME } from "./core/constants.js";
 import { bundleDialogs, createSingleFileHtmlPlugin, resolveDialogEntries } from "./core/dialog.js";
 import { detectNamesToProtect } from "./core/globals.js";
 import { copyFilesFlat, resolveIncludeFiles } from "./core/include.js";
@@ -30,7 +31,6 @@ export {
 };
 
 const GLOBALS_MARKER = "/* __GAS_GLOBALS__ */";
-const PLUGIN_NAME = "@gas-plugin/unplugin";
 
 export const unpluginFactory = (options: GasPluginOptions = {}): UnpluginOptions => {
   const {
@@ -66,7 +66,7 @@ export const unpluginFactory = (options: GasPluginOptions = {}): UnpluginOptions
     if (existsSync(src)) {
       copyFileSync(src, dest);
     } else {
-      console.warn(`[${PLUGIN_NAME}] manifest not found: ${manifest}. Skipping copy.`);
+      console.warn(`${LOG_PREFIX} manifest not found: ${manifest}. Skipping copy.`);
     }
 
     if (include.length > 0) {
@@ -126,7 +126,7 @@ export const unpluginFactory = (options: GasPluginOptions = {}): UnpluginOptions
   function warnUnmatchedGlobals() {
     for (const name of globals) {
       if (!matchedGlobals.has(name)) {
-        console.warn(`[${PLUGIN_NAME}] globals: "${name}" was not found in any source module`);
+        console.warn(`${LOG_PREFIX} globals: "${name}" was not found in any source module`);
       }
     }
   }
@@ -299,7 +299,7 @@ export const unpluginFactory = (options: GasPluginOptions = {}): UnpluginOptions
           opts.format = "esm";
         } else if (opts.format === "iife") {
           console.warn(
-            `[${PLUGIN_NAME}] esbuild format "iife" wraps output in a closure, preventing GAS from detecting global triggers. Consider using format "esm".`,
+            `${LOG_PREFIX} esbuild format "iife" wraps output in a closure, preventing GAS from detecting global triggers. Consider using format "esm".`,
           );
         }
 

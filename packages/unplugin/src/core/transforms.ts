@@ -1,3 +1,5 @@
+import { LOG_PREFIX } from "./constants.js";
+
 /**
  * Strip `export` keyword from inline declarations.
  *
@@ -70,7 +72,7 @@ function aliasRenamedExports(specifiers: string, code: string): string {
     if (local === exported || exported === "default") continue;
     if (isTopLevelDeclared(exported, code)) {
       throw new Error(
-        `[@gas-plugin/unplugin] Cannot expose "${local}" as "${exported}": another top-level "${exported}" already exists in the bundle. GAS shares one global scope, so rename one of them in your source.`,
+        `${LOG_PREFIX} Cannot expose "${local}" as "${exported}": another top-level "${exported}" already exists in the bundle. GAS shares one global scope, so rename one of them in your source.`,
       );
     }
     aliases.push(

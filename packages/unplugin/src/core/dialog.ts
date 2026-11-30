@@ -1,6 +1,7 @@
 import { copyFileSync, existsSync, readdirSync, rmSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
 import { globSync } from "tinyglobby";
+import { LOG_PREFIX } from "./constants.js";
 
 export interface GasDialogItem {
   /**
@@ -156,7 +157,7 @@ function resolveSingleEntry(
 ): ResolvedDialog[] {
   const matches = globSync(pattern, { cwd: rootDir });
   if (matches.length === 0) {
-    console.warn(`[@gas-plugin/unplugin] Dialog pattern "${pattern}" matched no files.`);
+    console.warn(`${LOG_PREFIX} Dialog pattern "${pattern}" matched no files.`);
   }
   return matches.map((match) => {
     const absMatch = resolve(rootDir, match);
@@ -262,7 +263,7 @@ async function buildOneDialog(
   }
 
   if (!sourceHtml) {
-    throw new Error(`[@gas-plugin/unplugin] Dialog "${dialog.entry}" produced no HTML output.`);
+    throw new Error(`${LOG_PREFIX} Dialog "${dialog.entry}" produced no HTML output.`);
   }
   const destHtmlName = dialog.name.endsWith(".html") ? dialog.name : `${dialog.name}.html`;
   copyFileSync(sourceHtml, resolve(outDir, destHtmlName));
@@ -284,7 +285,7 @@ export async function bundleDialogs(
     viteModule = await import("vite");
   } catch (cause) {
     throw new Error(
-      `[@gas-plugin/unplugin] Failed to import "vite". Dialog bundling requires "vite" to be installed.`,
+      `${LOG_PREFIX} Failed to import "vite". Dialog bundling requires "vite" to be installed.`,
       { cause },
     );
   }

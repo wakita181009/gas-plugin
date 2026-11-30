@@ -3,13 +3,15 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "vite build"
+    "build": "vite build",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@gas-plugin/unplugin": "workspace:*"
   },
   "devDependencies": {
     "@types/google-apps-script": "catalog:",
+    "typescript": "catalog:",
     "vite": "catalog:"
   }
 }

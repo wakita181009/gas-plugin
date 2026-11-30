@@ -5,10 +5,6 @@ A monorepo for Google Apps Script (GAS) bundler tooling.
 - **@gas-plugin/unplugin** — Universal bundler plugin (Vite, Rollup, webpack, esbuild, Bun) via [unplugin](https://github.com/unjs/unplugin)
 - **@gas-plugin/cli** — Scaffolding CLI (`npx @gas-plugin/cli create`)
 
-## Design Principles & Architecture
-
-See [`.specify/memory/constitution.md`](../.specify/memory/constitution.md) for design principles, architecture constraints, and governance.
-
 ## Project Structure
 
 ```text

@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.3.0](https://github.com/wakita181009/gas-plugin/compare/cli-v0.2.3...cli-v0.3.0) (2026-11-30)
+
+
+### Miscellaneous Chores
+
+* **cli:** Synchronize gas-plugin versions
+
+## [0.2.3](https://github.com/wakita181009/gas-plugin/compare/cli-v0.2.2...cli-v0.2.3) (2026-11-30)
+
+
+### Miscellaneous Chores
+
+* **cli:** Synchronize gas-plugin versions
+
 ## [0.2.2](https://github.com/wakita181009/gas-plugin/compare/cli-v0.2.1...cli-v0.2.2) (2026-07-18)
 
 

@@ -54,6 +54,7 @@
     "@rollup/plugin-typescript": "^12.3.1",
     "@types/google-apps-script": "catalog:",
     "@types/node": "catalog:",
+    "@typescript/typescript6": "^6.0.2",
     "@vitest/coverage-v8": "catalog:",
     "esbuild": "catalog:",
     "rollup": "catalog:",

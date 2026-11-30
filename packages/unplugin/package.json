@@ -96,6 +96,7 @@
   "devDependencies": {
     "@types/bun": "^1.4.5",
     "@types/node": "catalog:",
+    "@typescript/typescript6": "^6.0.2",
     "@vitest/coverage-v8": "catalog:",
     "esbuild": "catalog:",
     "rollup": "catalog:",

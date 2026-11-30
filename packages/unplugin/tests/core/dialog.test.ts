@@ -250,42 +250,15 @@ describe("bundleDialogs", () => {
     warn.mockRestore();
   });
 
-  it("rejects when vite cannot be imported", async () => {
-    const dialogDir = resolve(TMP_BASE, "no-vite");
-    mkdirSync(dialogDir, { recursive: true });
-    writeFileSync(resolve(dialogDir, "index.html"), "<html></html>");
-
-    vi.resetModules();
-    vi.doMock("vite", () => {
-      throw new Error("Cannot find package 'vite'");
-    });
-    try {
-      const { bundleDialogs: bundle } = await import("../../src/core/dialog.js");
-      await expect(
-        bundle([resolve(dialogDir, "index.html")], { rootDir: TMP_BASE, outDir: TMP_BASE }),
-      ).rejects.toThrow(/requires "vite"/);
-    } finally {
-      vi.doUnmock("vite");
-      vi.resetModules();
-    }
-  });
-
-  it.each([
-    ["7.3.0", "rollupOptions", { inlineDynamicImports: true }],
-    ["8.0.0", "rolldownOptions", { codeSplitting: false }],
-  ])("disables code splitting for vite %s", async (version, key, output) => {
+  /** Runs bundleDialogs against a mocked "vite" module. */
+  async function bundleWithMockedVite(viteFactory: () => unknown, dialogName: string) {
     const outDir = resolve(TMP_BASE, "dist");
-    const dialogDir = resolve(TMP_BASE, "split-dialog");
+    const dialogDir = resolve(TMP_BASE, dialogName);
     mkdirSync(dialogDir, { recursive: true });
     writeFileSync(resolve(dialogDir, "index.html"), "<html></html>");
 
-    const build = vi.fn((config: { build: { outDir: string } }) => {
-      mkdirSync(config.build.outDir, { recursive: true });
-      writeFileSync(resolve(config.build.outDir, "index.html"), "<html></html>");
-      return Promise.resolve();
-    });
     vi.resetModules();
-    vi.doMock("vite", () => ({ build, version }));
+    vi.doMock("vite", viteFactory);
     try {
       const { bundleDialogs: bundle } = await import("../../src/core/dialog.js");
       await bundle([resolve(dialogDir, "index.html")], { rootDir: TMP_BASE, outDir });
@@ -293,6 +266,48 @@ describe("bundleDialogs", () => {
       vi.doUnmock("vite");
       vi.resetModules();
     }
+    return outDir;
+  }
+
+  function fakeBuild(files: string[]) {
+    return vi.fn((config: { build: { outDir: string } }) => {
+      mkdirSync(config.build.outDir, { recursive: true });
+      for (const file of files) {
+        writeFileSync(resolve(config.build.outDir, file), `<html>${file}</html>`);
+      }
+      return Promise.resolve();
+    });
+  }
+
+  it("rejects when vite cannot be imported", async () => {
+    await expect(
+      bundleWithMockedVite(() => {
+        throw new Error("Cannot find package 'vite'");
+      }, "no-vite"),
+    ).rejects.toThrow(/requires "vite"/);
+  });
+
+  it("falls back to the first emitted HTML file when index.html is absent", async () => {
+    const build = fakeBuild(["page.html"]);
+    const outDir = await bundleWithMockedVite(() => ({ build, version: "8.0.0" }), "renamed");
+
+    expect(readFileSync(resolve(outDir, "renamed.html"), "utf-8")).toBe("<html>page.html</html>");
+  });
+
+  it("rejects when the dialog build emits no HTML", async () => {
+    const build = fakeBuild([]);
+
+    await expect(
+      bundleWithMockedVite(() => ({ build, version: "8.0.0" }), "empty"),
+    ).rejects.toThrow(/produced no HTML output/);
+  });
+
+  it.each([
+    ["7.3.0", "rollupOptions", { inlineDynamicImports: true }],
+    ["8.0.0", "rolldownOptions", { codeSplitting: false }],
+  ])("disables code splitting for vite %s", async (version, key, output) => {
+    const build = fakeBuild(["index.html"]);
+    await bundleWithMockedVite(() => ({ build, version }), "split-dialog");
 
     expect(build).toHaveBeenCalledWith(
       expect.objectContaining({

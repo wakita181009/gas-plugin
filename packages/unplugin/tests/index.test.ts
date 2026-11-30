@@ -12,7 +12,7 @@ type ViteConfig = { config: (config: Record<string, unknown>) => unknown };
 type RollupHooks = {
   options: (opts: Record<string, unknown>) => void;
   outputOptions: (opts: Record<string, unknown>) => void;
-  closeBundle: () => void;
+  closeBundle: () => void | Promise<void>;
 };
 
 function createTmpDir(name: string): string {
@@ -138,6 +138,28 @@ describe("unpluginFactory", () => {
       expect(err).toBeInstanceOf(Error);
     });
 
+    it("calls the webpack callback without an error once dialogs finish", async () => {
+      vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      const { dir, outDir } = setupFixture("webpack-dialog-ok", { outDir: true });
+      const plugin = unpluginFactory({ dialogs: "src/no-dialogs/*.html" });
+
+      let capturedCb: ((compilation: unknown, callback: (err?: Error) => void) => void) | undefined;
+      callWebpack(plugin, {
+        options: { context: dir, output: { path: outDir } },
+        hooks: {
+          afterEmit: {
+            tapAsync: (_name: string, cb: typeof capturedCb) => {
+              capturedCb = cb;
+            },
+          },
+        },
+      });
+
+      const err = await new Promise<Error | undefined>((done) => capturedCb?.(null, done));
+      expect(err).toBeUndefined();
+      expect(existsSync(resolve(outDir, "appsscript.json"))).toBe(true);
+    });
+
     it("handles missing context and output.path gracefully", () => {
       const plugin = unpluginFactory();
 
@@ -190,7 +212,7 @@ describe("unpluginFactory", () => {
       expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining("manifest not found"));
     });
 
-    it("creates output directory if it does not exist for manifest copy", () => {
+    it("creates output directory if it does not exist for manifest copy", async () => {
       const { dir } = setupFixture("mkdir-out");
       // Use a nested outDir that doesn't exist yet
       const outDir = resolve(dir, "build/output");
@@ -205,9 +227,21 @@ describe("unpluginFactory", () => {
       expect(existsSync(outDir)).toBe(false);
 
       // closeBundle calls copyFiles which creates the directory
-      rollupHooks.closeBundle();
+      await rollupHooks.closeBundle();
 
       expect(existsSync(outDir)).toBe(true);
+      expect(existsSync(resolve(outDir, "appsscript.json"))).toBe(true);
+    });
+
+    it("copies the manifest in the rolldown closeBundle hook", async () => {
+      const { dir, outDir } = setupFixture("rolldown-close");
+      const plugin = unpluginFactory();
+
+      const hooks = plugin.rolldown as unknown as RollupHooks;
+      hooks.options({ input: resolve(dir, "src/main.ts") });
+      hooks.outputOptions({ dir: outDir });
+      await hooks.closeBundle();
+
       expect(existsSync(resolve(outDir, "appsscript.json"))).toBe(true);
     });
 

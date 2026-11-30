@@ -178,13 +178,10 @@ function normalizeDialogOption(option: GasDialogsOption): {
   if (Array.isArray(option)) {
     return { entries: option };
   }
-  if (typeof option === "object" && option !== null && "entries" in option) {
-    return {
-      entries: Array.isArray(option.entries) ? option.entries : [option.entries],
-      sharedPlugins: option.plugins,
-    };
-  }
-  return { entries: [] };
+  return {
+    entries: Array.isArray(option.entries) ? option.entries : [option.entries],
+    sharedPlugins: option.plugins,
+  };
 }
 
 export function resolveDialogEntries(option: GasDialogsOption, rootDir: string): ResolvedDialog[] {

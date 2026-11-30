@@ -41,7 +41,8 @@
     "build": "vite build",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "prepublishOnly": "vite build"
+    "prepublishOnly": "vite build",
+    "typecheck": "tsc --noEmit"
   },
   "keywords": [
     "unplugin",

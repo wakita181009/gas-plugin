@@ -11,24 +11,41 @@ import { dirname, resolve } from "node:path";
 import type { PluginBuild as EsbuildPluginBuild } from "esbuild";
 import { createUnplugin, type UnpluginOptions } from "unplugin";
 import type { BuildEnvironmentOptions, UserConfig as ViteUserConfig } from "vite";
+import { LOG_PREFIX, PLUGIN_NAME } from "./core/constants.js";
+import { bundleDialogs, createSingleFileHtmlPlugin, resolveDialogEntries } from "./core/dialog.js";
 import { detectNamesToProtect } from "./core/globals.js";
 import { copyFilesFlat, resolveIncludeFiles } from "./core/include.js";
 import { postProcessBundle } from "./core/post-process.js";
 import { removeExportBlocks, stripExportKeywords, stripExports } from "./core/transforms.js";
 import type { GasPluginOptions, WebpackCompiler } from "./core/types.js";
 import { extractFirstInput, findRootDir, processBundle } from "./core/utils.js";
+import { bundlerOptionsKey, parseViteMajor, singleChunkOutput } from "./core/vite-compat.js";
 
 export type { GasPluginOptions };
-export { postProcessBundle, removeExportBlocks, stripExportKeywords, stripExports };
+export {
+  bundleDialogs,
+  createSingleFileHtmlPlugin,
+  postProcessBundle,
+  removeExportBlocks,
+  resolveDialogEntries,
+  stripExportKeywords,
+  stripExports,
+};
 
 const GLOBALS_MARKER = "/* __GAS_GLOBALS__ */";
-const PLUGIN_NAME = "@gas-plugin/unplugin";
 
 export const unpluginFactory = (options: GasPluginOptions = {}): UnpluginOptions => {
-  const { manifest = "appsscript.json", include = [], globals = [], autoGlobals = true } = options;
+  const {
+    manifest = "appsscript.json",
+    include = [],
+    globals = [],
+    autoGlobals = true,
+    dialogs,
+  } = options;
 
   let rootDir = process.cwd();
   let outDir = "dist";
+  let outFile: string | undefined;
   // Vite/Rollup/webpack handle post-processing and file copy in their own hooks.
   // writeBundle is a universal fallback for esbuild/Bun only.
   let handledByFramework = false;
@@ -51,7 +68,7 @@ export const unpluginFactory = (options: GasPluginOptions = {}): UnpluginOptions
     if (existsSync(src)) {
       copyFileSync(src, dest);
     } else {
-      console.warn(`[${PLUGIN_NAME}] manifest not found: ${manifest}. Skipping copy.`);
+      console.warn(`${LOG_PREFIX} manifest not found: ${manifest}. Skipping copy.`);
     }
 
     if (include.length > 0) {
@@ -63,45 +80,26 @@ export const unpluginFactory = (options: GasPluginOptions = {}): UnpluginOptions
   function detectViteMajor(build: BuildEnvironmentOptions): number {
     try {
       const req = createRequire(import.meta.url);
-      return Number((req("vite/package.json") as { version: string }).version.split(".")[0]);
+      return parseViteMajor((req("vite/package.json") as { version: string }).version);
     } catch {
       // Fallback: if rolldownOptions exists on user config, assume Vite 8+
       return build.rolldownOptions === undefined ? 5 : 8;
     }
   }
 
-  function buildVite8Config(build: BuildEnvironmentOptions) {
-    const rolldownOptions = build.rolldownOptions ?? {};
-    const rolldownOutput = rolldownOptions.output ?? {};
-    const skipSplit = !(build.lib || Array.isArray(rolldownOptions.input));
+  function buildViteConfig(build: BuildEnvironmentOptions, viteMajor: number) {
+    const key = bundlerOptionsKey(viteMajor);
+    const bundlerOptions = (build[key] ?? {}) as { input?: unknown; output?: object };
+    const skipSplit = !(build.lib || Array.isArray(bundlerOptions.input));
 
     return {
       build: {
         minify: build.minify ?? false,
-        rolldownOptions: {
-          ...rolldownOptions,
+        [key]: {
+          ...bundlerOptions,
           output: {
-            ...rolldownOutput,
-            codeSplitting: skipSplit ? false : undefined,
-          },
-        },
-      },
-    };
-  }
-
-  function buildViteLegacyConfig(build: BuildEnvironmentOptions) {
-    const rollupOptions = build.rollupOptions ?? {};
-    const rollupOutput = rollupOptions.output ?? {};
-    const skipSplit = !(build.lib || Array.isArray(rollupOptions.input));
-
-    return {
-      build: {
-        minify: build.minify ?? false,
-        rollupOptions: {
-          ...rollupOptions,
-          output: {
-            ...rollupOutput,
-            ...(skipSplit ? { inlineDynamicImports: true } : {}),
+            ...bundlerOptions.output,
+            ...(skipSplit ? singleChunkOutput(viteMajor) : {}),
           },
         },
       },
@@ -111,23 +109,41 @@ export const unpluginFactory = (options: GasPluginOptions = {}): UnpluginOptions
   function warnUnmatchedGlobals() {
     for (const name of globals) {
       if (!matchedGlobals.has(name)) {
-        console.warn(`[${PLUGIN_NAME}] globals: "${name}" was not found in any source module`);
+        console.warn(`${LOG_PREFIX} globals: "${name}" was not found in any source module`);
       }
     }
   }
 
+  function postProcessFile(filePath: string) {
+    const content = readFileSync(filePath, "utf-8");
+    const processed = postProcessBundle(content);
+    if (processed !== content) {
+      writeFileSync(filePath, processed, "utf-8");
+    }
+  }
+
   function postProcessOutputFiles() {
+    if (outFile && existsSync(outFile)) {
+      postProcessFile(outFile);
+      return;
+    }
+
     const resolvedOutDir = resolveOutDir();
+    if (!existsSync(resolvedOutDir)) return;
     const files = readdirSync(resolvedOutDir);
 
     for (const file of files) {
-      if (!/\.[jt]sx?$/.test(file)) continue;
-      const filePath = resolve(resolvedOutDir, file);
-      const content = readFileSync(filePath, "utf-8");
-      const processed = postProcessBundle(content);
-      if (processed !== content) {
-        writeFileSync(filePath, processed, "utf-8");
+      if (/\.[jt]sx?$/.test(file)) {
+        postProcessFile(resolve(resolvedOutDir, file));
       }
+    }
+  }
+
+  function handleBundleClosing(): Promise<void> | void {
+    warnUnmatchedGlobals();
+    copyFiles();
+    if (dialogs) {
+      return bundleDialogs(dialogs, { rootDir, outDir: resolveOutDir() });
     }
   }
 
@@ -164,8 +180,7 @@ export const unpluginFactory = (options: GasPluginOptions = {}): UnpluginOptions
       config(config: ViteUserConfig) {
         handledByFramework = true;
         const build: BuildEnvironmentOptions = config.build ?? {};
-        const viteMajor = detectViteMajor(build);
-        return viteMajor >= 8 ? buildVite8Config(build) : buildViteLegacyConfig(build);
+        return buildViteConfig(build, detectViteMajor(build));
       },
 
       configResolved(config: { root: string; build: { outDir: string } }) {
@@ -177,9 +192,8 @@ export const unpluginFactory = (options: GasPluginOptions = {}): UnpluginOptions
         processBundle(bundle);
       },
 
-      closeBundle() {
-        warnUnmatchedGlobals();
-        copyFiles();
+      async closeBundle() {
+        await handleBundleClosing();
       },
     },
 
@@ -203,9 +217,8 @@ export const unpluginFactory = (options: GasPluginOptions = {}): UnpluginOptions
         processBundle(bundle);
       },
 
-      closeBundle() {
-        warnUnmatchedGlobals();
-        copyFiles();
+      async closeBundle() {
+        await handleBundleClosing();
       },
     },
 
@@ -229,9 +242,8 @@ export const unpluginFactory = (options: GasPluginOptions = {}): UnpluginOptions
         processBundle(bundle);
       },
 
-      closeBundle() {
-        warnUnmatchedGlobals();
-        copyFiles();
+      async closeBundle() {
+        await handleBundleClosing();
       },
     },
 
@@ -246,11 +258,17 @@ export const unpluginFactory = (options: GasPluginOptions = {}): UnpluginOptions
 
       compiler.hooks.afterEmit.tapAsync(
         PLUGIN_NAME,
-        (_compilation: unknown, callback: () => void) => {
-          warnUnmatchedGlobals();
+        (_compilation: unknown, callback: (err?: Error) => void) => {
           postProcessOutputFiles();
-          copyFiles();
-          callback();
+          const pending = handleBundleClosing();
+          if (!pending) {
+            callback();
+            return;
+          }
+          pending.then(
+            () => callback(),
+            (err: unknown) => callback(err instanceof Error ? err : new Error(String(err))),
+          );
         },
       );
     },
@@ -259,6 +277,14 @@ export const unpluginFactory = (options: GasPluginOptions = {}): UnpluginOptions
     esbuild: {
       setup(build: EsbuildPluginBuild) {
         const opts = build.initialOptions;
+        if (!opts.format) {
+          opts.format = "esm";
+        } else if (opts.format === "iife") {
+          console.warn(
+            `${LOG_PREFIX} esbuild format "iife" wraps output in a closure, preventing GAS from detecting global triggers. Consider using format "esm".`,
+          );
+        }
+
         const firstEntry = extractFirstInput(opts.entryPoints);
         if (firstEntry) {
           rootDir = findRootDir(firstEntry, manifest);
@@ -266,21 +292,21 @@ export const unpluginFactory = (options: GasPluginOptions = {}): UnpluginOptions
         if (opts.outdir) {
           outDir = resolve(opts.outdir);
         } else if (opts.outfile) {
-          outDir = dirname(resolve(opts.outfile));
+          outFile = resolve(opts.outfile);
+          outDir = dirname(outFile);
         }
       },
     },
 
     // writeBundle: universal fallback for esbuild/Bun (skipped when framework handles it)
-    writeBundle() {
+    async writeBundle() {
       if (handledByFramework) return;
-      warnUnmatchedGlobals();
       postProcessOutputFiles();
-      copyFiles();
+      await handleBundleClosing();
     },
   };
 };
 
-export const unplugin = createUnplugin(unpluginFactory);
+export const unplugin = /* @__PURE__ */ createUnplugin(unpluginFactory);
 
 export default unplugin;

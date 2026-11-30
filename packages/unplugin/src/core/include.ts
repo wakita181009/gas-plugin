@@ -1,6 +1,7 @@
 import { copyFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { globSync } from "tinyglobby";
+import { LOG_PREFIX } from "./constants.js";
 
 /**
  * Resolve glob patterns to absolute file paths.
@@ -30,7 +31,7 @@ export function copyFilesFlat(files: string[], outDir: string): void {
 
     if (seen.has(name)) {
       console.warn(
-        `[@gas-plugin/unplugin] filename collision: "${name}" from "${file}" skipped (already copied from "${seen.get(name)}")`,
+        `${LOG_PREFIX} filename collision: "${name}" from "${file}" skipped (already copied from "${seen.get(name)}")`,
       );
       continue;
     }

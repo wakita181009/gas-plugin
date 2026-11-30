@@ -1,3 +1,5 @@
+import type { GasDialogsOption } from "./dialog.js";
+
 export interface WebpackCompiler {
   options: {
     context?: string;
@@ -5,7 +7,10 @@ export interface WebpackCompiler {
   };
   hooks: {
     afterEmit: {
-      tapAsync: (name: string, cb: (compilation: unknown, callback: () => void) => void) => void;
+      tapAsync: (
+        name: string,
+        cb: (compilation: unknown, callback: (err?: Error) => void) => void,
+      ) => void;
     };
   };
 }
@@ -47,4 +52,23 @@ export interface GasPluginOptions {
    * @default true
    */
   autoGlobals?: boolean;
+
+  /**
+   * Dialog / modal HTML entries to bundle into self-contained, single-file HTML outputs
+   * in the output directory (e.g. for HtmlService.createHtmlOutputFromFile).
+   * All referenced CSS stylesheets and JavaScript scripts are automatically inlined.
+   *
+   * @example
+   * ```ts
+   * dialogs: ["src/ui/dialogs/ * /index.html"]
+   * ```
+   *
+   * @example
+   * ```ts
+   * dialogs: [
+   *   { entry: "src/dialogs/pointage/index.html", name: "dialog-pointage", plugins: [solid()] }
+   * ]
+   * ```
+   */
+  dialogs?: GasDialogsOption;
 }

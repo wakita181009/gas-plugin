@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.3](https://github.com/wakita181009/gas-plugin/compare/unplugin-v0.2.2...unplugin-v0.2.3) (2026-11-30)
+
+
+### Bug Fixes
+
+* **esbuild:** default format to esm and support outfile directly ([#87](https://github.com/wakita181009/gas-plugin/issues/87)) ([d7269b9](https://github.com/wakita181009/gas-plugin/commit/d7269b93a058e8f5f05d5b3d591aab56e660607e))
+
 ## [0.2.2](https://github.com/wakita181009/gas-plugin/compare/unplugin-v0.2.1...unplugin-v0.2.2) (2026-07-18)
 
 

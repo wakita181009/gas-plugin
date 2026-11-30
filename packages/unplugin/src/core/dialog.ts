@@ -2,6 +2,7 @@ import { copyFileSync, existsSync, readdirSync, rmSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
 import { globSync } from "tinyglobby";
 import { escapeRegExp } from "./regexp.js";
+import { bundlerOptionsKey, parseViteMajor, singleChunkOutput } from "./vite-compat.js";
 
 export interface GasDialogItem {
   /**
@@ -211,15 +212,10 @@ type ViteModule = {
   version?: string;
 };
 
-/**
- * Only the HTML file is copied to outDir, so split chunks would be lost.
- * Vite 8 (rolldown) renamed `inlineDynamicImports` to `codeSplitting: false`.
- */
+// Only the HTML file is copied to outDir, so split chunks would be lost.
 function singleChunkBundlerOptions(viteModule: ViteModule, input: string) {
-  const major = Number(viteModule.version?.split(".")[0] ?? 0);
-  return major >= 8
-    ? { rolldownOptions: { input, output: { codeSplitting: false } } }
-    : { rollupOptions: { input, output: { inlineDynamicImports: true } } };
+  const major = parseViteMajor(viteModule.version);
+  return { [bundlerOptionsKey(major)]: { input, output: singleChunkOutput(major) } };
 }
 
 async function buildOneDialog(

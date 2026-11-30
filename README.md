@@ -59,7 +59,10 @@ npx clasp push
 
 ## Development
 
+The Node.js version is pinned in `mise.toml`; pnpm is pinned via `packageManager` in `package.json`.
+
 ```bash
+mise install          # Install the pinned Node.js
 pnpm install          # Install dependencies
 pnpm build            # Build all packages
 pnpm test             # Run tests

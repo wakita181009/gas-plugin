@@ -49,13 +49,28 @@ function inlineCssAssets(html: string, bundle: AssetBundle, deleteFiles: boolean
         `<link[^>]*?href=["'][^"']*?${escapeRegExp(fileBasename)}["'][^>]*?>`,
         "gi",
       );
-      result = result.replace(re, `<style>${css}</style>`);
-      if (deleteFiles) {
+      // Function replacer: a string replacement would expand `$&`, `$'` etc. inside the CSS
+      const replaced = result.replace(re, () => `<style>${css}</style>`);
+      if (deleteFiles && replaced !== result) {
         delete bundle[k];
       }
+      result = replaced;
     }
   }
   return result;
+}
+
+/**
+ * Rebuild the tag without `src`/`crossorigin` but keep `type="module"`:
+ * Vite places the entry script in <head>, and only module scripts are deferred
+ * until the DOM is parsed.
+ */
+function inlineScriptTag(tag: string, code: string): string {
+  const attrs = tag
+    .replace(/^<script|><\/script>$/gi, "")
+    .replace(/\s(?:src|crossorigin)(?:=(?:"[^"]*"|'[^']*'|[^\s>]+))?/gi, "")
+    .trimEnd();
+  return `<script${attrs}>${code}</script>`;
 }
 
 function inlineJsChunks(html: string, bundle: AssetBundle, deleteFiles: boolean): string {
@@ -68,10 +83,11 @@ function inlineJsChunks(html: string, bundle: AssetBundle, deleteFiles: boolean)
         `<script[^>]*?src=["'][^"']*?${escapeRegExp(fileBasename)}["'][^>]*?></script>`,
         "gi",
       );
-      result = result.replace(re, `<script>${code}</script>`);
-      if (deleteFiles) {
+      const replaced = result.replace(re, (tag) => inlineScriptTag(tag, code));
+      if (deleteFiles && replaced !== result) {
         delete bundle[k];
       }
+      result = replaced;
     }
   }
   return result;
@@ -133,6 +149,9 @@ function resolveSingleEntry(
   sharedPlugins?: unknown[],
 ): ResolvedDialog[] {
   const matches = globSync(pattern, { cwd: rootDir });
+  if (matches.length === 0) {
+    console.warn(`[@gas-plugin/unplugin] Dialog pattern "${pattern}" matched no files.`);
+  }
   return matches.map((match) => {
     const absMatch = resolve(rootDir, match);
     return {
@@ -227,10 +246,11 @@ async function buildOneDialog(
     }
   }
 
-  if (sourceHtml && existsSync(sourceHtml)) {
-    const destHtmlName = dialog.name.endsWith(".html") ? dialog.name : `${dialog.name}.html`;
-    copyFileSync(sourceHtml, resolve(outDir, destHtmlName));
+  if (!sourceHtml) {
+    throw new Error(`[@gas-plugin/unplugin] Dialog "${dialog.entry}" produced no HTML output.`);
   }
+  const destHtmlName = dialog.name.endsWith(".html") ? dialog.name : `${dialog.name}.html`;
+  copyFileSync(sourceHtml, resolve(outDir, destHtmlName));
 }
 
 /**

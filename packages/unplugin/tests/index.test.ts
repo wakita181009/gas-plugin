@@ -116,6 +116,28 @@ describe("unpluginFactory", () => {
       expect(output).not.toContain("__gas_keep__");
     });
 
+    it("passes dialog build failures to the webpack callback", async () => {
+      const { dir, outDir } = setupFixture("webpack-dialog-error", { outDir: true });
+      const plugin = unpluginFactory({
+        dialogs: [{ entry: "src/missing/index.html", name: "missing" }],
+      });
+
+      let capturedCb: ((compilation: unknown, callback: (err?: Error) => void) => void) | undefined;
+      callWebpack(plugin, {
+        options: { context: dir, output: { path: outDir } },
+        hooks: {
+          afterEmit: {
+            tapAsync: (_name: string, cb: typeof capturedCb) => {
+              capturedCb = cb;
+            },
+          },
+        },
+      });
+
+      const err = await new Promise<Error | undefined>((done) => capturedCb?.(null, done));
+      expect(err).toBeInstanceOf(Error);
+    });
+
     it("handles missing context and output.path gracefully", () => {
       const plugin = unpluginFactory();
 

@@ -276,14 +276,17 @@ export const unpluginFactory = (options: GasPluginOptions = {}): UnpluginOptions
 
       compiler.hooks.afterEmit.tapAsync(
         PLUGIN_NAME,
-        (_compilation: unknown, callback: () => void) => {
+        (_compilation: unknown, callback: (err?: Error) => void) => {
           postProcessOutputFiles();
-          const res = handleBundleClosing();
-          if (res && typeof res.then === "function") {
-            res.then(() => callback()).catch(() => callback());
-          } else {
+          const pending = handleBundleClosing();
+          if (!pending) {
             callback();
+            return;
           }
+          pending.then(
+            () => callback(),
+            (err: unknown) => callback(err instanceof Error ? err : new Error(String(err))),
+          );
         },
       );
     },

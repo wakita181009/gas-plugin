@@ -7,7 +7,10 @@ export interface WebpackCompiler {
   };
   hooks: {
     afterEmit: {
-      tapAsync: (name: string, cb: (compilation: unknown, callback: () => void) => void) => void;
+      tapAsync: (
+        name: string,
+        cb: (compilation: unknown, callback: (err?: Error) => void) => void,
+      ) => void;
     };
   };
 }

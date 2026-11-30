@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   bundleDialogs,
   createSingleFileHtmlPlugin,
@@ -121,10 +121,51 @@ describe("createSingleFileHtmlPlugin", () => {
 
     const resultHtml = bundle["index.html"].source as string;
     expect(resultHtml).toContain("<style>body { background: blue; }</style>");
-    expect(resultHtml).toContain('<script>console.log("running \\x3C/script>");</script>');
+    expect(resultHtml).toContain(
+      '<script type="module">console.log("running \\x3C/script>");</script>',
+    );
     expect(resultHtml).not.toContain("modulepreload");
     expect(resultHtml).not.toContain('src="assets/main-456.js"');
     expect(resultHtml).not.toContain('href="assets/style-123.css"');
+  });
+
+  it("keeps module semantics and drops crossorigin when inlining a head script", () => {
+    const plugin = createSingleFileHtmlPlugin();
+    const bundle: Record<string, { type: string; source?: string | Buffer; code?: string }> = {
+      "index.html": {
+        type: "asset",
+        source:
+          '<html><head><script type="module" crossorigin src="/assets/index-abc.js"></script></head><body><div id="app"></div></body></html>',
+      },
+      "assets/index-abc.js": { type: "chunk", code: "mount();" },
+    };
+
+    plugin.generateBundle(null, bundle);
+
+    expect(bundle["index.html"].source).toBe(
+      '<html><head><script type="module">mount();</script></head><body><div id="app"></div></body></html>',
+    );
+  });
+
+  it("inserts code containing $ replacement patterns verbatim", () => {
+    const plugin = createSingleFileHtmlPlugin();
+    const js = 's.replace(a, "$\'") + "$&" + "$`" + "$$";';
+    const css = '.a::after{content:"$&"}';
+    const bundle: Record<string, { type: string; source?: string | Buffer; code?: string }> = {
+      "index.html": {
+        type: "asset",
+        source:
+          '<html><head><link rel="stylesheet" href="/assets/a.css"><script type="module" src="/assets/a.js"></script></head></html>',
+      },
+      "assets/a.css": { type: "asset", source: css },
+      "assets/a.js": { type: "chunk", code: js },
+    };
+
+    plugin.generateBundle(null, bundle);
+
+    expect(bundle["index.html"].source).toBe(
+      `<html><head><style>${css}</style><script type="module">${js}</script></head></html>`,
+    );
   });
 });
 
@@ -160,8 +201,28 @@ describe("bundleDialogs", () => {
     expect(content).toMatch(/console\.log\(["`']dialog loaded["`']\)/);
     expect(content).not.toContain('src="./main.ts"');
     expect(content).not.toContain('href="./style.css"');
+    expect(content).toMatch(/<script type="module">[^<]*dialog loaded/);
 
     // Ensure temp build directory is removed
     expect(existsSync(resolve(outDir, ".tmp-dialogs"))).toBe(false);
+  });
+
+  it("rejects when a dialog entry does not exist", async () => {
+    const outDir = resolve(TMP_BASE, "dist");
+    mkdirSync(outDir, { recursive: true });
+
+    await expect(
+      bundleDialogs([{ entry: "nope/index.html", name: "nope" }], { rootDir: TMP_BASE, outDir }),
+    ).rejects.toThrow();
+    expect(existsSync(resolve(outDir, ".tmp-dialogs"))).toBe(false);
+  });
+
+  it("warns when a glob pattern matches no dialog entries", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+
+    await bundleDialogs("nothing/*/index.html", { rootDir: TMP_BASE, outDir: TMP_BASE });
+
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("nothing/*/index.html"));
+    warn.mockRestore();
   });
 });

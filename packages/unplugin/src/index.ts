@@ -16,7 +16,12 @@ import { bundleDialogs, createSingleFileHtmlPlugin, resolveDialogEntries } from 
 import { detectNamesToProtect } from "./core/globals.js";
 import { copyFilesFlat, resolveIncludeFiles } from "./core/include.js";
 import { postProcessBundle } from "./core/post-process.js";
-import { removeExportBlocks, stripExportKeywords } from "./core/transforms.js";
+import {
+  removeExportBlocks,
+  stripExportKeywords,
+  stripExports,
+  transformBigIntLiterals,
+} from "./core/transforms.js";
 import type { GasPluginOptions, WebpackCompiler } from "./core/types.js";
 import { extractFirstInput, findRootDir, processBundle } from "./core/utils.js";
 import { bundlerOptionsKey, parseViteMajor, singleChunkOutput } from "./core/vite-compat.js";
@@ -29,6 +34,8 @@ export {
   removeExportBlocks,
   resolveDialogEntries,
   stripExportKeywords,
+  stripExports,
+  transformBigIntLiterals,
 };
 
 const GLOBALS_MARKER = "/* __GAS_GLOBALS__ */";
@@ -39,6 +46,7 @@ export const unpluginFactory = (options: GasPluginOptions = {}): UnpluginOptions
     include = [],
     globals = [],
     autoGlobals = true,
+    transformBigInt = true,
     dialogs,
   } = options;
 
@@ -93,6 +101,7 @@ export const unpluginFactory = (options: GasPluginOptions = {}): UnpluginOptions
 
     return {
       build: {
+        target: build.target ?? "es2020",
         minify: build.minify ?? false,
         [key]: {
           ...bundlerOptions,
@@ -115,7 +124,7 @@ export const unpluginFactory = (options: GasPluginOptions = {}): UnpluginOptions
 
   function postProcessFile(filePath: string) {
     const content = readFileSync(filePath, "utf-8");
-    const processed = postProcessBundle(content);
+    const processed = postProcessBundle(content, { transformBigInt });
     if (processed !== content) {
       writeFileSync(filePath, processed, "utf-8");
     }
@@ -188,7 +197,7 @@ export const unpluginFactory = (options: GasPluginOptions = {}): UnpluginOptions
       },
 
       generateBundle(_options: unknown, bundle: unknown) {
-        processBundle(bundle);
+        processBundle(bundle, { transformBigInt });
       },
 
       async closeBundle() {
@@ -213,7 +222,7 @@ export const unpluginFactory = (options: GasPluginOptions = {}): UnpluginOptions
       },
 
       generateBundle(_options: unknown, bundle: unknown) {
-        processBundle(bundle);
+        processBundle(bundle, { transformBigInt });
       },
 
       async closeBundle() {
@@ -238,7 +247,7 @@ export const unpluginFactory = (options: GasPluginOptions = {}): UnpluginOptions
       },
 
       generateBundle(_options: unknown, bundle: unknown) {
-        processBundle(bundle);
+        processBundle(bundle, { transformBigInt });
       },
 
       async closeBundle() {
@@ -293,6 +302,9 @@ export const unpluginFactory = (options: GasPluginOptions = {}): UnpluginOptions
         } else if (opts.outfile) {
           outFile = resolve(opts.outfile);
           outDir = dirname(outFile);
+        }
+        if (!opts.target) {
+          opts.target = "es2020";
         }
       },
     },

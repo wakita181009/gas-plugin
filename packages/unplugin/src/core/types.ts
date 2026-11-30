@@ -54,6 +54,15 @@ export interface GasPluginOptions {
   autoGlobals?: boolean;
 
   /**
+   * When `true` (default), BigInt literals (`10n`) in bundled output are downleveled
+   * to `BigInt("10")` constructor calls to work around Google Apps Script's
+   * server-side parser limitation. Set to `false` to preserve native BigInt literals.
+   *
+   * @default true
+   */
+  transformBigInt?: boolean;
+
+  /**
    * Dialog / modal HTML entries to bundle into self-contained, single-file HTML outputs
    * in the output directory (e.g. for HtmlService.createHtmlOutputFromFile).
    * All referenced CSS stylesheets and JavaScript scripts are automatically inlined.

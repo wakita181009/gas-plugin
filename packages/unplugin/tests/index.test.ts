@@ -160,6 +160,15 @@ describe("unpluginFactory", () => {
       expect(existsSync(resolve(outDir, "appsscript.json"))).toBe(true);
     });
 
+    it("processes rolldown bundle chunks with transformBigInt", () => {
+      const plugin = unpluginFactory({ transformBigInt: false });
+      const bundle = {
+        "main.js": { type: "chunk", code: "export const n = 10n;\nexport { n };\n" },
+      };
+      (plugin.rolldown as unknown as RollupHooks).generateBundle({}, bundle);
+      expect(bundle["main.js"].code).toBe("const n = 10n;\n");
+    });
+
     it("handles missing context and output.path gracefully", () => {
       const plugin = unpluginFactory();
 
@@ -311,8 +320,18 @@ describe("unpluginFactory", () => {
       // With Vite 8 installed, should return rolldownOptions-based config
       expect(result).toHaveProperty("build");
       const build = (result as { build: Record<string, unknown> }).build;
+      expect(build.target).toBe("es2020");
       expect(build.minify).toBe(false);
       expect(build).toHaveProperty("rolldownOptions");
+    });
+
+    it("preserves explicit build.target when provided", () => {
+      const plugin = unpluginFactory();
+      const viteConfig = (plugin.vite as unknown as ViteConfig).config;
+      const result = viteConfig({ build: { target: "es2022" } });
+
+      const build = (result as { build: Record<string, unknown> }).build;
+      expect(build.target).toBe("es2022");
     });
 
     it("handles build config with existing rolldownOptions and lib", () => {

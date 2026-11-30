@@ -160,4 +160,15 @@ describe("detectNamesToProtect", () => {
       expect(result).toEqual([]);
     });
   });
+
+  describe("destructuring bindings", () => {
+    it("extracts object/array rest elements and default value patterns", () => {
+      const code = [
+        "export const { a = 1, ...restObj } = source;",
+        "export const [first = 2, , ...restArr] = items;",
+      ].join("\n");
+      const result = detectNamesToProtect(code, ["a", "restObj", "first", "restArr"], false);
+      expect(result).toEqual(["a", "restObj", "first", "restArr"]);
+    });
+  });
 });

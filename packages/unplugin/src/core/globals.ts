@@ -33,24 +33,16 @@ function extractBindingNames(node: unknown, names: Set<string>): void {
   if (!node || typeof node !== "object") return;
   const n = node as ASTNode;
 
-  switch (n.type) {
-    case "Identifier":
-      if (typeof n.name === "string") names.add(n.name);
-      break;
-    case "ObjectPattern":
-      if (Array.isArray(n.properties)) extractObjectPatternBindings(n.properties, names);
-      break;
-    case "ArrayPattern":
-      if (Array.isArray(n.elements)) extractArrayPatternBindings(n.elements, names);
-      break;
-    case "AssignmentPattern":
-      if (n.left) extractBindingNames(n.left, names);
-      break;
-    case "RestElement":
-      if (n.argument) extractBindingNames(n.argument, names);
-      break;
-    default:
-      break;
+  if (n.type === "Identifier") {
+    if (typeof n.name === "string") names.add(n.name);
+  } else if (n.type === "ObjectPattern" && Array.isArray(n.properties)) {
+    extractObjectPatternBindings(n.properties, names);
+  } else if (n.type === "ArrayPattern" && Array.isArray(n.elements)) {
+    extractArrayPatternBindings(n.elements, names);
+  } else if (n.type === "AssignmentPattern" && n.left) {
+    extractBindingNames(n.left, names);
+  } else if (n.type === "RestElement" && n.argument) {
+    extractBindingNames(n.argument, names);
   }
 }
 

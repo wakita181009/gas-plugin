@@ -33,8 +33,20 @@ function escapeRegExp(str: string): string {
   return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function isFunctionDeclared(name: string, code: string): boolean {
-  return new RegExp(`(?:^|[^\\w$.])function\\s*\\*?\\s*${escapeRegExp(name)}\\s*\\(`).test(code);
+// Bundlers emit top-level declarations at column 0, so anchoring to line start
+// keeps nested (indented) declarations from matching.
+function isTopLevelFunction(name: string, code: string): boolean {
+  return new RegExp(
+    `^(?:export\\s+)?(?:async\\s+)?function\\s*\\*?\\s*${escapeRegExp(name)}\\s*\\(`,
+    "m",
+  ).test(code);
+}
+
+function isTopLevelDeclared(name: string, code: string): boolean {
+  return new RegExp(
+    `^(?:export\\s+)?(?:(?:async\\s+)?function\\s*\\*?|class|var|let|const)\\s*${escapeRegExp(name)}(?![\\w$])`,
+    "m",
+  ).test(code);
 }
 
 /**
@@ -44,6 +56,10 @@ function isFunctionDeclared(name: string, code: string): boolean {
  *
  * Functions get a declaration stub rather than a `var` alias because the GAS
  * editor only lists function declarations as runnable.
+ *
+ * esbuild and Rolldown do not reserve export names when deconflicting, so an
+ * internal top-level binding may already own `exported`. GAS has a single
+ * global scope, so that cannot be fixed by text rewriting — fail the build.
  */
 function aliasRenamedExports(specifiers: string, code: string): string {
   const aliases: string[] = [];
@@ -52,8 +68,13 @@ function aliasRenamedExports(specifiers: string, code: string): string {
     if (!match) continue;
     const [, local, exported] = match;
     if (local === exported || exported === "default") continue;
+    if (isTopLevelDeclared(exported, code)) {
+      throw new Error(
+        `[@gas-plugin/unplugin] Cannot expose "${local}" as "${exported}": another top-level "${exported}" already exists in the bundle. GAS shares one global scope, so rename one of them in your source.`,
+      );
+    }
     aliases.push(
-      isFunctionDeclared(local, code)
+      isTopLevelFunction(local, code)
         ? `function ${exported}(...args) { return ${local}.apply(this, args); }`
         : `var ${exported} = ${local};`,
     );

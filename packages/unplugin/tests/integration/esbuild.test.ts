@@ -55,6 +55,29 @@ export function sayHello() {
     expect(outputExists(dir, "appsscript.json")).toBe(true);
   });
 
+  it("fails the build when a renamed export collides with an internal top-level name", async () => {
+    const dir = createFixture("export-alias-collision", {
+      "src/lib.ts": `
+export function doPost() {
+  return "lib";
+}
+export function useLib() {
+  return doPost();
+}
+`,
+      "src/main.ts": `
+import { useLib } from "./lib";
+function handlePost() {
+  return useLib();
+}
+export { handlePost as doPost };
+`,
+      "appsscript.json": '{ "timeZone": "Asia/Tokyo", "runtimeVersion": "V8" }',
+    });
+
+    await expect(buildWithEsbuild(dir)).rejects.toThrow(/another top-level "doPost"/);
+  });
+
   it("removes globals markers from output", async () => {
     const dir = createFixture("globals", {
       "src/main.ts": `

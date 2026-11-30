@@ -136,6 +136,50 @@ describe("removeExportBlocks", () => {
     expect(result).toBe("function foo() {}\n");
   });
 
+  it("throws when the exported name collides with another top-level declaration", () => {
+    const input = [
+      "function doPost() {}",
+      "function handlePost() { return doPost(); }",
+      "export { handlePost as doPost };",
+    ].join("\n");
+    expect(() => removeExportBlocks(input)).toThrow(/another top-level "doPost"/);
+  });
+
+  it("throws when the exported name collides with a top-level const", () => {
+    const input = "const SETTINGS = {};\nconst settings = {};\nexport { settings as SETTINGS };";
+    expect(() => removeExportBlocks(input)).toThrow(/"SETTINGS"/);
+  });
+
+  it("ignores nested declarations when checking for collisions", () => {
+    const input = [
+      "function handlePost() {",
+      "  function doPost() {}",
+      "  return doPost();",
+      "}",
+      "export { handlePost as doPost };",
+    ].join("\n");
+    expect(removeExportBlocks(input)).toContain(
+      "function doPost(...args) { return handlePost.apply(this, args); }",
+    );
+  });
+
+  it("does not treat a name prefix as a collision", () => {
+    const input =
+      "function doPostHelper() {}\nfunction handlePost() {}\nexport { handlePost as doPost };";
+    expect(removeExportBlocks(input)).toContain("function doPost(...args)");
+  });
+
+  it("uses a var alias when only a nested function shares the local name", () => {
+    const input = [
+      "const handler = { run() {} };",
+      "function wrap() {",
+      "  function handler() {}",
+      "}",
+      "export { handler as HANDLER };",
+    ].join("\n");
+    expect(removeExportBlocks(input)).toContain("var HANDLER = handler;");
+  });
+
   it("removes export default prefix", () => {
     const input = "export default function handler() {}";
     const result = removeExportBlocks(input);

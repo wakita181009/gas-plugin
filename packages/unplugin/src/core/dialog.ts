@@ -115,18 +115,16 @@ export function createSingleFileHtmlPlugin(options: SingleFileHtmlPluginOptions 
       // copy the unresolved marker into the HTML and throw at runtime.
       order: "post" as const,
       handler(_outputOptions: unknown, bundle: AssetBundle) {
-        const htmlEntry = Object.entries(bundle).find(
+        const htmlAsset = Object.entries(bundle).find(
           ([k, v]) => v.type === "asset" && k.endsWith(".html") && typeof v.source === "string",
-        );
-        if (!htmlEntry || typeof htmlEntry[1].source !== "string") return;
+        )?.[1];
+        if (typeof htmlAsset?.source !== "string") return;
 
-        const htmlAssetEntry = htmlEntry[1];
-        const rawSource = htmlAssetEntry.source;
-        let html = typeof rawSource === "string" ? rawSource : (rawSource?.toString("utf-8") ?? "");
+        let html = htmlAsset.source;
         html = inlineCssAssets(html, bundle, deleteInlinedFiles);
         html = inlineJsChunks(html, bundle, deleteInlinedFiles);
         html = html.replace(/<link[^>]*?rel=["']modulepreload["'][^>]*?>\s*/gi, "");
-        htmlAssetEntry.source = html;
+        htmlAsset.source = html;
       },
     },
   };

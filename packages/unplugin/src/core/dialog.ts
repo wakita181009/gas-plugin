@@ -1,6 +1,7 @@
 import { copyFileSync, existsSync, readdirSync, rmSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
 import { globSync } from "tinyglobby";
+import { LOG_PREFIX } from "./constants.js";
 import { escapeRegExp } from "./regexp.js";
 import { bundlerOptionsKey, parseViteMajor, singleChunkOutput } from "./vite-compat.js";
 
@@ -111,18 +112,16 @@ export function createSingleFileHtmlPlugin(options: SingleFileHtmlPluginOptions 
       // copy the unresolved marker into the HTML and throw at runtime.
       order: "post" as const,
       handler(_outputOptions: unknown, bundle: AssetBundle) {
-        const htmlEntry = Object.entries(bundle).find(
+        const htmlAsset = Object.entries(bundle).find(
           ([k, v]) => v.type === "asset" && k.endsWith(".html") && typeof v.source === "string",
-        );
-        if (!htmlEntry || typeof htmlEntry[1].source !== "string") return;
+        )?.[1];
+        if (typeof htmlAsset?.source !== "string") return;
 
-        const htmlAssetEntry = htmlEntry[1];
-        const rawSource = htmlAssetEntry.source;
-        let html = typeof rawSource === "string" ? rawSource : (rawSource?.toString("utf-8") ?? "");
+        let html = htmlAsset.source;
         html = inlineCssAssets(html, bundle, deleteInlinedFiles);
         html = inlineJsChunks(html, bundle, deleteInlinedFiles);
         html = html.replace(/<link[^>]*?rel=["']modulepreload["'][^>]*?>\s*/gi, "");
-        htmlAssetEntry.source = html;
+        htmlAsset.source = html;
       },
     },
   };
@@ -154,7 +153,7 @@ function resolveSingleEntry(
 ): ResolvedDialog[] {
   const matches = globSync(pattern, { cwd: rootDir });
   if (matches.length === 0) {
-    console.warn(`[@gas-plugin/unplugin] Dialog pattern "${pattern}" matched no files.`);
+    console.warn(`${LOG_PREFIX} Dialog pattern "${pattern}" matched no files.`);
   }
   return matches.map((match) => {
     const absMatch = resolve(rootDir, match);
@@ -255,7 +254,7 @@ async function buildOneDialog(
   }
 
   if (!sourceHtml) {
-    throw new Error(`[@gas-plugin/unplugin] Dialog "${dialog.entry}" produced no HTML output.`);
+    throw new Error(`${LOG_PREFIX} Dialog "${dialog.entry}" produced no HTML output.`);
   }
   const destHtmlName = dialog.name.endsWith(".html") ? dialog.name : `${dialog.name}.html`;
   copyFileSync(sourceHtml, resolve(outDir, destHtmlName));
@@ -277,7 +276,7 @@ export async function bundleDialogs(
     viteModule = await import("vite");
   } catch (cause) {
     throw new Error(
-      `[@gas-plugin/unplugin] Failed to import "vite". Dialog bundling requires "vite" to be installed.`,
+      `${LOG_PREFIX} Failed to import "vite". Dialog bundling requires "vite" to be installed.`,
       { cause },
     );
   }

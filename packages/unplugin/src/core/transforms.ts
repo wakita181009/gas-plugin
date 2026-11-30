@@ -1,3 +1,4 @@
+import { LOG_PREFIX } from "./constants.js";
 import { escapeRegExp } from "./regexp.js";
 
 /**
@@ -15,17 +16,10 @@ import { escapeRegExp } from "./regexp.js";
  * These become bare top-level declarations that GAS can call.
  */
 export function stripExportKeywords(code: string): string {
-  let result = code;
-
-  result = result.replace(/^export\s+(function\s)/gm, "$1");
-  result = result.replace(/^export\s+(async\s+function\s)/gm, "$1");
-  result = result.replace(/^export\s+(const\s)/gm, "$1");
-  result = result.replace(/^export\s+(let\s)/gm, "$1");
-  result = result.replace(/^export\s+(var\s)/gm, "$1");
-  result = result.replace(/^export\s+(class\s)/gm, "$1");
-  result = result.replace(/^export\s+(abstract\s+class\s)/gm, "$1");
-
-  return result;
+  return code.replace(
+    /^export\s+((?:async\s+)?function\s|const\s|let\s|var\s|(?:abstract\s+)?class\s)/gm,
+    "$1",
+  );
 }
 
 const IDENTIFIER = "[A-Za-z_$][\\w$]*";
@@ -68,7 +62,7 @@ function aliasRenamedExports(specifiers: string, code: string): string {
     if (local === exported || exported === "default") continue;
     if (isTopLevelDeclared(exported, code)) {
       throw new Error(
-        `[@gas-plugin/unplugin] Cannot expose "${local}" as "${exported}": another top-level "${exported}" already exists in the bundle. GAS shares one global scope, so rename one of them in your source.`,
+        `${LOG_PREFIX} Cannot expose "${local}" as "${exported}": another top-level "${exported}" already exists in the bundle. GAS shares one global scope, so rename one of them in your source.`,
       );
     }
     aliases.push(

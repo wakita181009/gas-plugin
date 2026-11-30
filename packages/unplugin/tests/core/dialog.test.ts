@@ -167,6 +167,26 @@ describe("createSingleFileHtmlPlugin", () => {
       `<html><head><style>${css}</style><script type="module">${js}</script></head></html>`,
     );
   });
+
+  it.each([
+    ["has no HTML asset", {}],
+    [
+      "only has a non-string HTML source",
+      { "index.html": { type: "asset", source: Buffer.from("<html></html>") } },
+    ],
+  ])("leaves the bundle untouched when it %s", (_label, html) => {
+    const plugin = createSingleFileHtmlPlugin();
+    const bundle: Record<string, { type: string; source?: string | Buffer; code?: string }> = {
+      ...html,
+      "assets/a.css": { type: "asset", source: "body{}" },
+      "assets/a.js": { type: "chunk", code: "run();" },
+    };
+    const before = Object.fromEntries(Object.entries(bundle).map(([k, v]) => [k, { ...v }]));
+
+    plugin.generateBundle.handler(null, bundle);
+
+    expect(bundle).toEqual(before);
+  });
 });
 
 describe("bundleDialogs", () => {

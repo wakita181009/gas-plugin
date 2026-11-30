@@ -13,17 +13,10 @@
  * These become bare top-level declarations that GAS can call.
  */
 export function stripExportKeywords(code: string): string {
-  let result = code;
-
-  result = result.replace(/^export\s+(function\s)/gm, "$1");
-  result = result.replace(/^export\s+(async\s+function\s)/gm, "$1");
-  result = result.replace(/^export\s+(const\s)/gm, "$1");
-  result = result.replace(/^export\s+(let\s)/gm, "$1");
-  result = result.replace(/^export\s+(var\s)/gm, "$1");
-  result = result.replace(/^export\s+(class\s)/gm, "$1");
-  result = result.replace(/^export\s+(abstract\s+class\s)/gm, "$1");
-
-  return result;
+  return code.replace(
+    /^export\s+((?:async\s+)?function\s|const\s|let\s|var\s|(?:abstract\s+)?class\s)/gm,
+    "$1",
+  );
 }
 
 const IDENTIFIER = "[A-Za-z_$][\\w$]*";

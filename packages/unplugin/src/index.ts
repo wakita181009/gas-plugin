@@ -16,7 +16,7 @@ import { bundleDialogs, createSingleFileHtmlPlugin, resolveDialogEntries } from 
 import { detectNamesToProtect } from "./core/globals.js";
 import { copyFilesFlat, resolveIncludeFiles } from "./core/include.js";
 import { postProcessBundle } from "./core/post-process.js";
-import { removeExportBlocks, stripExportKeywords } from "./core/transforms.js";
+import { removeExportBlocks, stripExportKeywords, stripExports } from "./core/transforms.js";
 import type { GasPluginOptions, WebpackCompiler } from "./core/types.js";
 import { extractFirstInput, findRootDir, processBundle } from "./core/utils.js";
 import { bundlerOptionsKey, parseViteMajor, singleChunkOutput } from "./core/vite-compat.js";
@@ -29,6 +29,7 @@ export {
   removeExportBlocks,
   resolveDialogEntries,
   stripExportKeywords,
+  stripExports,
 };
 
 const GLOBALS_MARKER = "/* __GAS_GLOBALS__ */";

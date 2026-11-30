@@ -1,6 +1,4 @@
-function escapeRegExp(str: string): string {
-  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
+import { escapeRegExp } from "./regexp.js";
 
 export function detectNamesToProtect(
   code: string,

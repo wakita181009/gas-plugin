@@ -24,6 +24,13 @@ export function pickDeps(...keys: string[]): Record<string, string> {
 /** Bare biome version for $schema URL (e.g. "2.4.7"). */
 export const BIOME_VERSION = stripRange(deps["@biomejs/biome"] ?? "2.4.7");
 
+/**
+ * TypeScript range written into scaffolded projects. Decoupled from the repo's own
+ * TypeScript because TS 7+ ships no JS Compiler API, which @rollup/plugin-typescript
+ * and ts-loader in the rollup/webpack templates depend on.
+ */
+export const SCAFFOLD_TYPESCRIPT_VERSION = "^6.0.3";
+
 export const TEMPLATES: TemplateDefinition[] = [
   {
     id: "basic",

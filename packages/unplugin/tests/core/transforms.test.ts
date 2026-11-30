@@ -95,8 +95,43 @@ describe("removeExportBlocks", () => {
     expect(result).toBe("function foo() {}\nfunction bar() {}\n");
   });
 
-  it("removes renamed export block", () => {
+  it("keeps a renamed function export callable under its exported name", () => {
     const input = "function foo() {}\nexport { foo as bar };";
+    const result = removeExportBlocks(input);
+    expect(result).toBe(
+      "function foo() {}\nfunction bar(...args) { return foo.apply(this, args); }",
+    );
+  });
+
+  it("keeps a renamed async function export callable under its exported name", () => {
+    const input = "async function foo() {}\nexport { foo as bar };";
+    const result = removeExportBlocks(input);
+    expect(result).toContain("function bar(...args) { return foo.apply(this, args); }");
+  });
+
+  it("aliases a renamed non-function export with a var binding", () => {
+    const input = "const config = { a: 1 };\nexport { config as CONFIG };";
+    const result = removeExportBlocks(input);
+    expect(result).toBe("const config = { a: 1 };\nvar CONFIG = config;");
+  });
+
+  it("handles bundler-renamed exports mixed with plain ones", () => {
+    const input = [
+      "function onOpen$1() {}",
+      "function helper() {}",
+      "export {",
+      "  helper,",
+      "  onOpen$1 as onOpen",
+      "};",
+    ].join("\n");
+    const result = removeExportBlocks(input);
+    expect(result).toContain("function onOpen(...args) { return onOpen$1.apply(this, args); }");
+    expect(result).not.toContain("export");
+    expect(result).not.toMatch(/function helper\(\.\.\.args\)/);
+  });
+
+  it("does not alias exports renamed to default", () => {
+    const input = "function foo() {}\nexport { foo as default };";
     const result = removeExportBlocks(input);
     expect(result).toBe("function foo() {}\n");
   });

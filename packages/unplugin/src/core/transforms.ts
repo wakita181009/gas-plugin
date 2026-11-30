@@ -26,6 +26,41 @@ export function stripExportKeywords(code: string): string {
   return result;
 }
 
+const IDENTIFIER = "[A-Za-z_$][\\w$]*";
+const RENAMED_SPECIFIER_RE = new RegExp(`^(${IDENTIFIER})\\s+as\\s+(${IDENTIFIER})$`);
+
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function isFunctionDeclared(name: string, code: string): boolean {
+  return new RegExp(`(?:^|[^\\w$.])function\\s*\\*?\\s*${escapeRegExp(name)}\\s*\\(`).test(code);
+}
+
+/**
+ * Bundlers emit `export { local as exported }` when they rename a declaration
+ * (e.g. Rollup's `onOpen$1 as onOpen` on name collisions). Dropping the block
+ * would leave GAS with no top-level `exported`, so re-bind it.
+ *
+ * Functions get a declaration stub rather than a `var` alias because the GAS
+ * editor only lists function declarations as runnable.
+ */
+function aliasRenamedExports(specifiers: string, code: string): string {
+  const aliases: string[] = [];
+  for (const raw of specifiers.split(",")) {
+    const match = raw.trim().match(RENAMED_SPECIFIER_RE);
+    if (!match) continue;
+    const [, local, exported] = match;
+    if (local === exported || exported === "default") continue;
+    aliases.push(
+      isFunctionDeclared(local, code)
+        ? `function ${exported}(...args) { return ${local}.apply(this, args); }`
+        : `var ${exported} = ${local};`,
+    );
+  }
+  return aliases.join("\n");
+}
+
 /**
  * Remove remaining export blocks from bundled output:
  *   - `export { foo, bar };`
@@ -38,8 +73,10 @@ export function removeExportBlocks(code: string): string {
   let result = code;
   const defaultExportBinding = "__gas_default__";
 
-  // Remove `export { ... };`
-  result = result.replace(/^export\s*\{[^}]*\}\s*;?\s*$/gm, "");
+  // Replace `export { ... };`, keeping renamed specifiers reachable under their exported name
+  result = result.replace(/^export\s*\{([^}]*)\}\s*;?\s*$/gm, (_match, specifiers: string) =>
+    aliasRenamedExports(specifiers, code),
+  );
 
   // Preserve named declarations as top-level function/class declarations.
   result = result.replace(

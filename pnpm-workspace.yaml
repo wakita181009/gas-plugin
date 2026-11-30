@@ -2,7 +2,7 @@ packages:
   - "packages/*"
   - "apps/*"
 catalog:
-  "@biomejs/biome": 2.5.9
+  "@biomejs/biome": 2.6.9
   "@types/google-apps-script": ^2.0.12
   "@types/node": ^26.6.11
   "@vitest/coverage-v8": ^4.1.11

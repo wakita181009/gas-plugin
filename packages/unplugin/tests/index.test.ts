@@ -248,18 +248,64 @@ describe("unpluginFactory", () => {
         }),
       );
 
-      // Check updated source content
-      const updatedSourceFn = updateAssetMock.mock.calls[0][1].source;
-      const updatedCode = updatedSourceFn();
+      // Check updated source content and size
+      const updatedAsset = updateAssetMock.mock.calls[0][1];
+      const updatedCode = updatedAsset.source();
       expect(updatedCode).not.toContain("__GAS_GLOBALS__");
       expect(updatedCode).not.toContain("__gas_keep__");
       expect(updatedCode).toContain("function onOpen()");
+      expect(updatedAsset.size()).toBe(Buffer.byteLength(updatedCode));
 
       // Trigger afterEmit
       const done = vi.fn();
       afterEmitCb?.(null, done);
       expect(done).toHaveBeenCalled();
       expect(existsSync(resolve(outDir, "appsscript.json"))).toBe(true);
+    });
+
+    it("uses compilation fallback hook and RawSource when available", () => {
+      const plugin = unpluginFactory();
+      let compilationCb: ((compilation: unknown) => void) | undefined;
+      let processAssetsCb: ((assets: Record<string, unknown>) => void) | undefined;
+      const updateAssetMock = vi.fn();
+
+      class FakeRawSource {
+        readonly text: string;
+        constructor(text: string) {
+          this.text = text;
+        }
+      }
+
+      const mockCompiler = {
+        // biome-ignore lint/style/useNamingConvention: webpack sources API
+        webpack: { sources: { RawSource: FakeRawSource } },
+        hooks: {
+          compilation: {
+            tap: (_name: string, cb: (compilation: unknown) => void) => {
+              compilationCb = cb;
+            },
+          },
+        },
+      };
+
+      callWebpack(plugin, mockCompiler);
+
+      compilationCb?.({
+        hooks: {
+          processAssets: {
+            tap: (_opts: unknown, cb: (assets: Record<string, unknown>) => void) => {
+              processAssetsCb = cb;
+            },
+          },
+        },
+        updateAsset: updateAssetMock,
+      });
+
+      processAssetsCb?.({
+        "Code.js": { source: () => "export function onOpen() {}" },
+      });
+
+      expect(updateAssetMock).toHaveBeenCalledWith("Code.js", expect.any(FakeRawSource));
     });
 
     it("shares setup with rspack hook", () => {

@@ -1,7 +1,7 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { extractFirstInput, findRootDir, processBundle } from "../../src/core/utils.js";
 
 describe("extractFirstInput", () => {
@@ -76,6 +76,23 @@ describe("findRootDir", () => {
 
     const result = findRootDir(filePath, "appsscript.json");
     expect(result).toBe(tempDir);
+  });
+
+  it("falls back to process.cwd() when manifest exists there", () => {
+    const cwdDir = join(tempDir, "cwd-root");
+    const otherSrc = join(tempDir, "other", "src");
+    mkdirSync(cwdDir, { recursive: true });
+    mkdirSync(otherSrc, { recursive: true });
+    writeFileSync(join(cwdDir, "appsscript.json"), "{}");
+    const filePath = join(otherSrc, "main.ts");
+    writeFileSync(filePath, "");
+
+    const cwdSpy = vi.spyOn(process, "cwd").mockReturnValue(cwdDir);
+    try {
+      expect(findRootDir(filePath, "appsscript.json")).toBe(cwdDir);
+    } finally {
+      cwdSpy.mockRestore();
+    }
   });
 
   it("falls back to parent of parent when manifest is not found", () => {

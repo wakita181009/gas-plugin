@@ -160,6 +160,15 @@ describe("unpluginFactory", () => {
       expect(existsSync(resolve(outDir, "appsscript.json"))).toBe(true);
     });
 
+    it("processes rolldown bundle chunks with transformBigInt", () => {
+      const plugin = unpluginFactory({ transformBigInt: false });
+      const bundle = {
+        "main.js": { type: "chunk", code: "export const n = 10n;\nexport { n };\n" },
+      };
+      (plugin.rolldown as unknown as RollupHooks).generateBundle({}, bundle);
+      expect(bundle["main.js"].code).toBe("const n = 10n;\n");
+    });
+
     it("handles missing context and output.path gracefully", () => {
       const plugin = unpluginFactory();
 

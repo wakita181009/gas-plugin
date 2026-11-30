@@ -1,6 +1,7 @@
 import { copyFileSync, existsSync, readdirSync, rmSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
 import { globSync } from "tinyglobby";
+import { escapeRegExp } from "./regexp.js";
 
 export interface GasDialogItem {
   /**
@@ -31,10 +32,6 @@ export interface GasDialogsConfig {
 }
 
 export type GasDialogsOption = string | string[] | GasDialogItem[] | GasDialogsConfig;
-
-function escapeRegExp(string: string): string {
-  return string.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
 
 type BundleAsset = { type: string; source?: string | Buffer; code?: string };
 type AssetBundle = Record<string, BundleAsset>;

@@ -353,7 +353,13 @@ describe("transformBigIntLiterals", () => {
 
   it("returns code unchanged when no BigInt literals exist", () => {
     const input = "const a = 10;\nfunction test() { return 'not bigint'; }";
-    const result = transformBigIntLiterals(input);
-    expect(result).toBe(input);
+    expect(transformBigIntLiterals(input)).toBe(input);
+    expect(transformBigIntLiterals("const a = 10;")).toBe("const a = 10;");
+    expect(transformBigIntLiterals("// comment with n")).toBe("// comment with n");
+  });
+
+  it("removes bare __gas_keep__ with CRLF and ignores unrelated destructuring", () => {
+    const input = 'function doGet() {}\r\n__gas_keep__ = [doGet];\r\n[a] = ["__gas_keep__"];';
+    expect(stripExports(input)).toBe('function doGet() {}\r\n[a] = ["__gas_keep__"];');
   });
 });

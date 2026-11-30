@@ -1,19 +1,8 @@
+import type { UnpluginOptions } from "unplugin";
 import type { GasDialogsOption } from "./dialog.js";
 
-export interface WebpackCompiler {
-  options: {
-    context?: string;
-    output: { path?: string };
-  };
-  hooks: {
-    afterEmit: {
-      tapAsync: (
-        name: string,
-        cb: (compilation: unknown, callback: (err?: Error) => void) => void,
-      ) => void;
-    };
-  };
-}
+export type WebpackCompiler = Parameters<NonNullable<UnpluginOptions["webpack"]>>[0];
+export type RspackCompiler = Parameters<NonNullable<UnpluginOptions["rspack"]>>[0];
 
 export interface GasPluginOptions {
   /**

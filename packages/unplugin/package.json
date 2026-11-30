@@ -1,7 +1,7 @@
 {
   "name": "@gas-plugin/unplugin",
   "version": "0.3.0",
-  "description": "Universal bundler plugin for Google Apps Script projects (Vite, Rollup, Rolldown, webpack, esbuild, Bun)",
+  "description": "Universal bundler plugin for Google Apps Script projects (Vite, Rollup, Rolldown, webpack, rspack, esbuild, Bun)",
   "type": "module",
   "sideEffects": false,
   "exports": {
@@ -33,6 +33,10 @@
       "types": "./dist/bun.d.ts",
       "import": "./dist/bun.js"
     },
+    "./rspack": {
+      "types": "./dist/rspack.d.ts",
+      "import": "./dist/rspack.js"
+    },
     "./dialog": {
       "types": "./dist/dialog.d.ts",
       "import": "./dist/dialog.js"
@@ -55,6 +59,7 @@
     "rollup",
     "rolldown",
     "webpack",
+    "rspack",
     "esbuild",
     "bun",
     "google-apps-script",
@@ -76,6 +81,7 @@
     "unplugin": "^3.7.0"
   },
   "peerDependencies": {
+    "@rspack/core": ">=1.0.0",
     "esbuild": ">=0.17.0",
     "rolldown": ">=1.0.0-rc.1",
     "rollup": ">=4.0.0",
@@ -83,6 +89,9 @@
     "webpack": ">=5.0.0"
   },
   "peerDependenciesMeta": {
+    "@rspack/core": {
+      "optional": true
+    },
     "vite": {
       "optional": true
     },

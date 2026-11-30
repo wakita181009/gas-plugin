@@ -18,6 +18,7 @@ import { postProcessBundle } from "./core/post-process.js";
 import { removeExportBlocks, stripExportKeywords } from "./core/transforms.js";
 import type { GasPluginOptions, WebpackCompiler } from "./core/types.js";
 import { extractFirstInput, findRootDir, processBundle } from "./core/utils.js";
+import { bundlerOptionsKey, parseViteMajor, singleChunkOutput } from "./core/vite-compat.js";
 
 export type { GasPluginOptions };
 export {
@@ -78,45 +79,26 @@ export const unpluginFactory = (options: GasPluginOptions = {}): UnpluginOptions
   function detectViteMajor(build: BuildEnvironmentOptions): number {
     try {
       const req = createRequire(import.meta.url);
-      return Number((req("vite/package.json") as { version: string }).version.split(".")[0]);
+      return parseViteMajor((req("vite/package.json") as { version: string }).version);
     } catch {
       // Fallback: if rolldownOptions exists on user config, assume Vite 8+
       return build.rolldownOptions === undefined ? 5 : 8;
     }
   }
 
-  function buildVite8Config(build: BuildEnvironmentOptions) {
-    const rolldownOptions = build.rolldownOptions ?? {};
-    const rolldownOutput = rolldownOptions.output ?? {};
-    const skipSplit = !(build.lib || Array.isArray(rolldownOptions.input));
+  function buildViteConfig(build: BuildEnvironmentOptions, viteMajor: number) {
+    const key = bundlerOptionsKey(viteMajor);
+    const bundlerOptions = (build[key] ?? {}) as { input?: unknown; output?: object };
+    const skipSplit = !(build.lib || Array.isArray(bundlerOptions.input));
 
     return {
       build: {
         minify: build.minify ?? false,
-        rolldownOptions: {
-          ...rolldownOptions,
+        [key]: {
+          ...bundlerOptions,
           output: {
-            ...rolldownOutput,
-            codeSplitting: skipSplit ? false : undefined,
-          },
-        },
-      },
-    };
-  }
-
-  function buildViteLegacyConfig(build: BuildEnvironmentOptions) {
-    const rollupOptions = build.rollupOptions ?? {};
-    const rollupOutput = rollupOptions.output ?? {};
-    const skipSplit = !(build.lib || Array.isArray(rollupOptions.input));
-
-    return {
-      build: {
-        minify: build.minify ?? false,
-        rollupOptions: {
-          ...rollupOptions,
-          output: {
-            ...rollupOutput,
-            ...(skipSplit ? { inlineDynamicImports: true } : {}),
+            ...bundlerOptions.output,
+            ...(skipSplit ? singleChunkOutput(viteMajor) : {}),
           },
         },
       },
@@ -197,8 +179,7 @@ export const unpluginFactory = (options: GasPluginOptions = {}): UnpluginOptions
       config(config: ViteUserConfig) {
         handledByFramework = true;
         const build: BuildEnvironmentOptions = config.build ?? {};
-        const viteMajor = detectViteMajor(build);
-        return viteMajor >= 8 ? buildVite8Config(build) : buildViteLegacyConfig(build);
+        return buildViteConfig(build, detectViteMajor(build));
       },
 
       configResolved(config: { root: string; build: { outDir: string } }) {

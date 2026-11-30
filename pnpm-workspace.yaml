@@ -2,12 +2,12 @@ packages:
   - "packages/*"
   - "apps/*"
 catalog:
-  "@biomejs/biome": 2.5.9
-  "@types/google-apps-script": ^2.0.12
+  "@biomejs/biome": 2.6.9
+  "@types/google-apps-script": ^2.0.16
   "@types/node": ^26.6.11
   "@vitest/coverage-v8": ^4.1.11
   esbuild: ^0.28.2
-  rollup: ^4.62.4
+  rollup: ^4.68.8
   typescript: ^6.0.3
   vite: ^8.4.0
   vite-plugin-dts: ^5.0.3

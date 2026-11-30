@@ -292,4 +292,11 @@ describe("stripExports (single-pass AST transformation)", () => {
     expect(stripExports(input)).toBe(input);
     expect(stripExports("")).toBe("");
   });
+
+  it("removes bare __gas_keep__ with CRLF and preserves non-keep expressions", () => {
+    const input =
+      'function doGet() {}\r\n__gas_keep__ = [doGet];\r\nglobalThis["__gas_keep__"] = [doGet];\r\n({ a } = { a: "__gas_keep__" });';
+    const result = stripExports(input);
+    expect(result).toBe('function doGet() {}\r\n({ a } = { a: "__gas_keep__" });');
+  });
 });

@@ -113,7 +113,7 @@ describe("createSingleFileHtmlPlugin", () => {
       },
     };
 
-    plugin.generateBundle(null, bundle);
+    plugin.generateBundle.handler(null, bundle);
 
     expect(bundle["assets/style-123.css"]).toBeUndefined();
     expect(bundle["assets/main-456.js"]).toBeUndefined();
@@ -140,7 +140,7 @@ describe("createSingleFileHtmlPlugin", () => {
       "assets/index-abc.js": { type: "chunk", code: "mount();" },
     };
 
-    plugin.generateBundle(null, bundle);
+    plugin.generateBundle.handler(null, bundle);
 
     expect(bundle["index.html"].source).toBe(
       '<html><head><script type="module">mount();</script></head><body><div id="app"></div></body></html>',
@@ -161,7 +161,7 @@ describe("createSingleFileHtmlPlugin", () => {
       "assets/a.js": { type: "chunk", code: js },
     };
 
-    plugin.generateBundle(null, bundle);
+    plugin.generateBundle.handler(null, bundle);
 
     expect(bundle["index.html"].source).toBe(
       `<html><head><style>${css}</style><script type="module">${js}</script></head></html>`,
@@ -207,6 +207,30 @@ describe("bundleDialogs", () => {
     expect(existsSync(resolve(outDir, ".tmp-dialogs"))).toBe(false);
   });
 
+  it("inlines dynamically imported modules instead of emitting separate chunks", async () => {
+    const dialogDir = resolve(TMP_BASE, "lazy-dialog");
+    const outDir = resolve(TMP_BASE, "dist");
+    mkdirSync(dialogDir, { recursive: true });
+    mkdirSync(outDir, { recursive: true });
+
+    writeFileSync(
+      resolve(dialogDir, "index.html"),
+      '<!DOCTYPE html><html><body><script type="module" src="./main.ts"></script></body></html>',
+    );
+    writeFileSync(resolve(dialogDir, "main.ts"), 'import("./lazy.ts").then((m) => m.run());');
+    writeFileSync(
+      resolve(dialogDir, "lazy.ts"),
+      'export function run() { console.log("lazy loaded"); }',
+    );
+
+    await bundleDialogs([resolve(dialogDir, "index.html")], { rootDir: TMP_BASE, outDir });
+
+    const content = readFileSync(resolve(outDir, "lazy-dialog.html"), "utf-8");
+    expect(content).toMatch(/console\.log\(["`']lazy loaded["`']\)/);
+    expect(content).not.toMatch(/import\(\s*["`']\.\/[^"`']+\.js["`']\s*\)/);
+    expect(content).not.toContain("__VITE_PRELOAD__");
+  });
+
   it("rejects when a dialog entry does not exist", async () => {
     const outDir = resolve(TMP_BASE, "dist");
     mkdirSync(outDir, { recursive: true });
@@ -224,5 +248,36 @@ describe("bundleDialogs", () => {
 
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("nothing/*/index.html"));
     warn.mockRestore();
+  });
+
+  it.each([
+    ["7.3.0", "rollupOptions", { inlineDynamicImports: true }],
+    ["8.0.0", "rolldownOptions", { codeSplitting: false }],
+  ])("disables code splitting for vite %s", async (version, key, output) => {
+    const outDir = resolve(TMP_BASE, "dist");
+    const dialogDir = resolve(TMP_BASE, "split-dialog");
+    mkdirSync(dialogDir, { recursive: true });
+    writeFileSync(resolve(dialogDir, "index.html"), "<html></html>");
+
+    const build = vi.fn((config: { build: { outDir: string } }) => {
+      mkdirSync(config.build.outDir, { recursive: true });
+      writeFileSync(resolve(config.build.outDir, "index.html"), "<html></html>");
+      return Promise.resolve();
+    });
+    vi.resetModules();
+    vi.doMock("vite", () => ({ build, version }));
+    try {
+      const { bundleDialogs: bundle } = await import("../../src/core/dialog.js");
+      await bundle([resolve(dialogDir, "index.html")], { rootDir: TMP_BASE, outDir });
+    } finally {
+      vi.doUnmock("vite");
+      vi.resetModules();
+    }
+
+    expect(build).toHaveBeenCalledWith(
+      expect.objectContaining({
+        build: expect.objectContaining({ [key]: expect.objectContaining({ output }) }),
+      }),
+    );
   });
 });

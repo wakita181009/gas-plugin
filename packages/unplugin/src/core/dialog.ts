@@ -107,19 +107,25 @@ export function createSingleFileHtmlPlugin(options: SingleFileHtmlPluginOptions 
   return {
     name: "gas:html-singlefile",
     enforce: "post" as const,
-    generateBundle(_outputOptions: unknown, bundle: AssetBundle) {
-      const htmlEntry = Object.entries(bundle).find(
-        ([k, v]) => v.type === "asset" && k.endsWith(".html") && typeof v.source === "string",
-      );
-      if (!htmlEntry || typeof htmlEntry[1].source !== "string") return;
+    generateBundle: {
+      // Vite's own generateBundle hooks (vite:build-import-analysis) rewrite
+      // `__VITE_PRELOAD__` markers in chunk code; inlining before them would
+      // copy the unresolved marker into the HTML and throw at runtime.
+      order: "post" as const,
+      handler(_outputOptions: unknown, bundle: AssetBundle) {
+        const htmlEntry = Object.entries(bundle).find(
+          ([k, v]) => v.type === "asset" && k.endsWith(".html") && typeof v.source === "string",
+        );
+        if (!htmlEntry || typeof htmlEntry[1].source !== "string") return;
 
-      const htmlAssetEntry = htmlEntry[1];
-      const rawSource = htmlAssetEntry.source;
-      let html = typeof rawSource === "string" ? rawSource : (rawSource?.toString("utf-8") ?? "");
-      html = inlineCssAssets(html, bundle, deleteInlinedFiles);
-      html = inlineJsChunks(html, bundle, deleteInlinedFiles);
-      html = html.replace(/<link[^>]*?rel=["']modulepreload["'][^>]*?>\s*/gi, "");
-      htmlAssetEntry.source = html;
+        const htmlAssetEntry = htmlEntry[1];
+        const rawSource = htmlAssetEntry.source;
+        let html = typeof rawSource === "string" ? rawSource : (rawSource?.toString("utf-8") ?? "");
+        html = inlineCssAssets(html, bundle, deleteInlinedFiles);
+        html = inlineJsChunks(html, bundle, deleteInlinedFiles);
+        html = html.replace(/<link[^>]*?rel=["']modulepreload["'][^>]*?>\s*/gi, "");
+        htmlAssetEntry.source = html;
+      },
     },
   };
 }
@@ -206,7 +212,21 @@ export interface BundleDialogsContext {
   outDir: string;
 }
 
-type ViteModule = { build: (config: Record<string, unknown>) => Promise<unknown> };
+type ViteModule = {
+  build: (config: Record<string, unknown>) => Promise<unknown>;
+  version?: string;
+};
+
+/**
+ * Only the HTML file is copied to outDir, so split chunks would be lost.
+ * Vite 8 (rolldown) renamed `inlineDynamicImports` to `codeSplitting: false`.
+ */
+function singleChunkBundlerOptions(viteModule: ViteModule, input: string) {
+  const major = Number(viteModule.version?.split(".")[0] ?? 0);
+  return major >= 8
+    ? { rolldownOptions: { input, output: { codeSplitting: false } } }
+    : { rollupOptions: { input, output: { inlineDynamicImports: true } } };
+}
 
 async function buildOneDialog(
   dialog: ResolvedDialog,
@@ -227,9 +247,7 @@ async function buildOneDialog(
       emptyOutDir: true,
       assetsInlineLimit: 100_000_000,
       cssCodeSplit: false,
-      rollupOptions: {
-        input: dialog.entry,
-      },
+      ...singleChunkBundlerOptions(viteModule, dialog.entry),
     },
     logLevel: "warn",
   });

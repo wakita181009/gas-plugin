@@ -1,4 +1,5 @@
 import { LOG_PREFIX } from "./constants.js";
+import { escapeRegExp } from "./regexp.js";
 
 /**
  * Strip `export` keyword from inline declarations.
@@ -23,10 +24,6 @@ export function stripExportKeywords(code: string): string {
 
 const IDENTIFIER = "[A-Za-z_$][\\w$]*";
 const RENAMED_SPECIFIER_RE = new RegExp(`^(${IDENTIFIER})\\s+as\\s+(${IDENTIFIER})$`);
-
-function escapeRegExp(str: string): string {
-  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
 
 // Bundlers emit top-level declarations at column 0, so anchoring to line start
 // keeps nested (indented) declarations from matching.

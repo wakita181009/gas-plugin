@@ -2,6 +2,7 @@ import { copyFileSync, existsSync, readdirSync, rmSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
 import { globSync } from "tinyglobby";
 import { LOG_PREFIX } from "./constants.js";
+import { escapeRegExp } from "./regexp.js";
 import { bundlerOptionsKey, parseViteMajor, singleChunkOutput } from "./vite-compat.js";
 
 export interface GasDialogItem {
@@ -33,10 +34,6 @@ export interface GasDialogsConfig {
 }
 
 export type GasDialogsOption = string | string[] | GasDialogItem[] | GasDialogsConfig;
-
-function escapeRegExp(string: string): string {
-  return string.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
 
 type BundleAsset = { type: string; source?: string | Buffer; code?: string };
 type AssetBundle = Record<string, BundleAsset>;

@@ -3,7 +3,7 @@ packages:
   - "apps/*"
 catalog:
   "@biomejs/biome": 2.6.11
-  "@types/google-apps-script": ^2.0.18
+  "@types/google-apps-script": ^2.0.19
   "@types/node": ^26.6.12
   "@vitest/coverage-v8": ^5.1.2
   esbuild: ^0.28.2
